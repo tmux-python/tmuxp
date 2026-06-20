@@ -134,3 +134,14 @@ def test_chain_build_raises_when_unavailable(server: Server) -> None:
 
     with pytest.raises(exc.WorkspaceBuilderImportError):
         builder.build()
+
+
+def test_cli_builder_flag() -> None:
+    """The load CLI exposes --builder with default and chain choices."""
+    import argparse
+
+    from tmuxp.cli.load import create_load_subparser
+
+    parser = create_load_subparser(argparse.ArgumentParser())
+    assert parser.parse_args(["ws.yaml", "--builder", "chain"]).builder == "chain"
+    assert parser.parse_args(["ws.yaml"]).builder == "default"
