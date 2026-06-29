@@ -50,6 +50,20 @@ raised `KeyError(0)` in the IPython parser. CI now checks the CLI, documentation
 extensions, tests and build helpers with ty.
 ([#1120](https://github.com/tmux-python/tmuxp/pull/1120))
 
+### What's new
+
+#### Experimental chain builder (opt-in) (#1054)
+
+tmuxp now registers an experimental
+{class}`~tmuxp.workspace.builder.chain.ChainWorkspaceBuilder`, selectable with
+`workspace_builder: chain`, that describes the whole window/pane tree in one plan
+and resolves it in the fewest tmux invocations. It depends on libtmux's chain API
+(libtmux#685), which is unreleased and absent from published libtmux builds, so
+the builder is non-functional until that API ships: loading a workspace that
+selects it raises {exc}`~tmuxp.exc.WorkspaceBuilderImportError`. The builder
+module imports cleanly without the API. See {ref}`custom-workspace-builders` for
+details.
+
 ## tmuxp 1.84.0 (2026-11-28)
 
 tmuxp 1.84.0 updates libtmux to 0.70.0. `tmuxp shell` no longer writes
