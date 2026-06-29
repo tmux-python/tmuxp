@@ -50,6 +50,24 @@ raised `KeyError(0)` in the IPython parser. CI now checks the CLI, documentation
 extensions, tests and build helpers with ty.
 ([#1120](https://github.com/tmux-python/tmuxp/pull/1120))
 
+### What's new
+
+#### Concurrent workspace builder (opt-in) (#1056)
+
+A new opt-in builder,
+{class}`~tmuxp.workspace.builder.concurrent.ConcurrentWorkspaceBuilder`, speeds
+up loads by preparing a window's panes together instead of one at a time. Select
+it from a workspace file with `workspace_builder: concurrent`. For each window it
+creates all the panes up front so their shells warm up together, waits for them
+in a single readiness barrier, applies the layout once, then sends each pane's
+commands. Windows with several panes — especially with a slow interactive shell
+startup — open noticeably quicker, and the resulting session is identical to the
+classic builder's. It honors the same `workspace_builder_options.pane_readiness`
+policy and falls back to the classic one-pane-at-a-time path for windows whose
+later panes depend on an earlier pane's `start_directory` side effects.
+
+See {ref}`custom-workspace-builders` for the guide.
+
 ## tmuxp 1.84.0 (2026-11-28)
 
 tmuxp 1.84.0 updates libtmux to 0.70.0. `tmuxp shell` no longer writes
