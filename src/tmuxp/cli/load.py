@@ -13,6 +13,7 @@ import sys
 import typing as t
 
 from libtmux.server import Server
+from libtmux.session import Session
 
 from tmuxp import exc, log, util
 from tmuxp._internal import config_reader
@@ -86,7 +87,6 @@ LOAD_DESCRIPTION = build_description(
 if t.TYPE_CHECKING:
     from typing import NotRequired, TypeAlias
 
-    from libtmux.session import Session
     from typing_extensions import TypedDict
 
     from tmuxp.types import StrPath
@@ -236,7 +236,7 @@ def _reattach(builder: WorkspaceBuilderProtocol, colors: Colors | None = None) -
     assert builder.session is not None
     for plugin in builder.plugins:
         plugin.reattach(builder.session)
-        proc = builder.session.cmd("display-message", "-p", "'#S'")
+        proc = Session.cmd(builder.session, "display-message", "-p", "'#S'")
         for line in proc.stdout:
             tmuxp_echo(colors.info(line) if colors else line)
             logger.debug(
