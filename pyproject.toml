@@ -130,6 +130,9 @@ exclude = [
   "src/tmuxp/CLAUDE.md",
 ]
 
+[tool.uv.sources]
+libtmux = { git = "https://github.com/tmux-python/libtmux.git", rev = "a3fdff7ca174739af0e058ea3458be9f0f27e3ef" }
+
 [tool.uv.exclude-newer-package]
 ty = false
 # git-pull packages release in lockstep with their workspaces, so a

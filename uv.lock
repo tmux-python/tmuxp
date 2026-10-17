@@ -803,11 +803,7 @@ wheels = [
 [[package]]
 name = "libtmux"
 version = "0.70.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/51/f1/a44043193fd4c212858cdca04b8e628ce557726bf81f04fdc9765d4c2ac7/libtmux-0.70.0.tar.gz", hash = "sha256:1496d6253aea98321a99b5e414f378154967a570ffd1f5dc9f1effaa01f782c3", size = 1491548, upload-time = "2026-11-28T23:17:25.409Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/c9/f6/9273ce6bba65485ad2c6d95eb287798913b463cfddd6c7737a01fb7587f6/libtmux-0.70.0-py3-none-any.whl", hash = "sha256:9fcdccc64bb354ca6e243e942484b58f4f950b4a14ff4a324ae2dc4005afe1b2", size = 188971, upload-time = "2026-11-28T23:17:23.977Z" },
-]
+source = { git = "https://github.com/tmux-python/libtmux.git?rev=a3fdff7ca174739af0e058ea3458be9f0f27e3ef#a3fdff7ca174739af0e058ea3458be9f0f27e3ef" }
 
 [[package]]
 name = "linkify-it-py"
@@ -1787,7 +1783,7 @@ testing = [
 
 [package.metadata]
 requires-dist = [
-    { name = "libtmux", specifier = "~=0.70.0" },
+    { name = "libtmux", git = "https://github.com/tmux-python/libtmux.git?rev=a3fdff7ca174739af0e058ea3458be9f0f27e3ef" },
     { name = "pyyaml", specifier = ">=6.0" },
 ]
 
