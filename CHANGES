@@ -67,7 +67,17 @@ $ tmuxp load -L new-socket workspace.yaml
 
 Help, version information, diagnostics, workspace listing, and workspace
 conversion remain available without tmux. See {doc}`project/compatibility` for
-the coordinated libtmux source dependency and installation requirements.
+installation requirements.
+
+### Dependencies
+
+#### Coordinated `libtmux` 0.71 version check (#1092)
+
+Requires libtmux 0.71 or newer, whose version check covers the connected daemon
+before every command (`uv.lock` pins the development revision while
+`pyproject.toml` stays on `libtmux~=0.70.0` until libtmux 0.71.0 is released).
+tmuxp checks a daemon once per workspace build, and a libtmux without that
+module is refused before custom code runs.
 
 ## tmuxp 1.84.0 (2026-11-28)
 
