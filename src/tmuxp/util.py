@@ -21,33 +21,41 @@ if t.TYPE_CHECKING:
     from libtmux.session import Session
     from libtmux.window import Window
 
+    class _BackendSupport(t.Protocol):
+        MINIMUM: str
+
+        def require_version(self, version: str, minimum: str = ...) -> None: ...
+        def server_version(self, server: Server) -> str: ...
+
+
 logger = logging.getLogger(__name__)
 
 PY2 = sys.version_info[0] == 2
 
 
-def _require_backend() -> None:
-    """Require coordinated libtmux admission before running user code."""
+def _require_backend() -> _BackendSupport:
+    """Require a libtmux that publishes the daemon-first version check."""
     message = (
-        "tmuxp requires its coordinated libtmux dependency; "
-        "install this checkout with uv sync --locked"
+        "tmuxp requires libtmux 0.71 or newer; "
+        "run uv sync --locked in a checkout, or install libtmux>=0.71"
     )
     try:
-        support = importlib.import_module("libtmux._internal.support")
+        module = importlib.import_module("libtmux._internal.support")
     except ImportError as error:
         raise exc.LibtmuxCompatibilityError(message) from error
     if not all(
-        callable(getattr(support, name, None))
-        for name in ("require_version", "prepare", "check_result")
-    ) or not isinstance(getattr(support, "MINIMUM", None), str):
+        callable(getattr(module, name, None))
+        for name in ("require_version", "server_version")
+    ) or not isinstance(getattr(module, "MINIMUM", None), str):
         raise exc.LibtmuxCompatibilityError(message)
+    support = t.cast("_BackendSupport", module)
     support.require_version(support.MINIMUM, minimum="3.3a")
+    return support
 
 
 def _require_tmux(server: Server) -> None:
-    """Admit the selected daemon or cold executable before user code."""
-    _require_backend()
-    server._get_version()
+    """Check the selected daemon or cold executable's version before user code."""
+    _require_backend().server_version(server)
 
 
 def run_before_script(
