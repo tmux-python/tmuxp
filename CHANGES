@@ -44,6 +44,28 @@ $ tmuxp@next load yoursession
 _Notes on the upcoming release will go here._
 <!-- END PLACEHOLDER - ADD NEW CHANGELOG ENTRIES BELOW THIS LINE -->
 
+### Dependencies
+
+#### Minimum `libtmux~=0.70.0` (was `~=0.69.0`)
+
+Picks up libtmux 0.70.0: opt-in command, channel, and listing timeouts
+(`TmuxCommandTimeout`), single-owner failure routing and structured logging on
+`libtmux.common` with symmetric environment masking across `-e`,
+`set-environment`, and `show-environment` output, `Client.request_clipboard()`
+on tmux 3.6a+, and `@overload` return types on `show_option()` and `QueryList`.
+See the
+[libtmux 0.70.0 release notes](https://libtmux.git-pull.com/history/#libtmux-0-70-0-2026-11-28).
+
+### Fixes
+
+#### `tmuxp shell` suppresses `list-sessions` output and CLI startup catches unusable `tmux` binaries
+
+`tmuxp shell` no longer writes `tmux list-sessions` lines to standard output
+before running `-c` or opening an interactive Python console, and `tmuxp`
+prints its `"tmux not found."` message instead of an `OSError` traceback when a
+`tmux` file on `PATH` is non-executable or malformed. Both fixes come from
+libtmux 0.70.0.
+
 ## tmuxp 1.83.0 (2026-11-28)
 
 tmuxp 1.83.0 updates libtmux to 0.69.0. `tmuxp freeze` now writes window `@`
