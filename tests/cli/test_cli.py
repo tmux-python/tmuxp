@@ -49,6 +49,26 @@ def test_cli_reports_tmux_older_than_libtmux_supports(
     assert message in capsys.readouterr().out
 
 
+def test_cli_reports_malformed_tmux_binary_without_traceback(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """cli() reports a malformed tmux binary instead of raising OSError."""
+    broken_tmux = tmp_path / "tmux"
+    broken_tmux.write_bytes(b"\x7fELF")
+    broken_tmux.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    libtmux.common.get_version.cache_clear()
+    try:
+        with pytest.raises(SystemExit):
+            cli.cli(["ls"])
+    finally:
+        libtmux.common.get_version.cache_clear()
+
+    assert "tmux not found." in capsys.readouterr().out
+
+
 class HelpTestFixture(t.NamedTuple):
     """Test fixture for help command tests."""
 
