@@ -7,6 +7,15 @@ import os
 import pathlib
 import typing as t
 
+if t.TYPE_CHECKING:
+
+    class _ShellCommand(t.TypedDict):
+        cmd: str
+        enter: t.NotRequired[bool]
+        sleep_before: t.NotRequired[float]
+        sleep_after: t.NotRequired[float]
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -28,41 +37,38 @@ def expandshell(value: str) -> str:
     return os.path.expandvars(os.path.expanduser(value))  # NOQA: PTH111
 
 
-def expand_cmd(p: dict[str, t.Any]) -> dict[str, t.Any]:
+def _expand_shell_commands(
+    raw: str | list[str | _ShellCommand | None] | None,
+) -> list[str | _ShellCommand | None]:
+    """Expand string shorthands and update existing command dictionaries in place."""
+    if raw is None:
+        return []
+    commands: list[str | _ShellCommand | None] = [raw] if isinstance(raw, str) else raw
+    if not commands or (len(commands) == 1 and commands[0] in (None, "blank", "pane")):
+        return []
+    for index, command in enumerate(commands):
+        if isinstance(command, str):
+            commands[index] = {"cmd": expandshell(command)}
+        elif command is None:
+            msg = "A null shell command must appear on its own"
+            raise TypeError(msg)
+        else:
+            command["cmd"] = expandshell(command["cmd"])
+    return commands
+
+
+def expand_cmd(
+    p: dict[str, t.Any] | str | list[str | _ShellCommand | None] | None,
+) -> dict[str, t.Any]:
     """Resolve shell variables and expand shorthands in a tmuxp config mapping."""
-    if isinstance(p, str):
-        p = {"shell_command": [p]}
-    elif isinstance(p, list):
-        p = {"shell_command": p}
-    elif not p:
-        p = {"shell_command": []}
-
-    assert isinstance(p, dict)
-    if "shell_command" in p:
-        cmds = p["shell_command"]
-
-        if isinstance(p["shell_command"], str):
-            cmds = [cmds]
-
-        if not cmds or any(a == cmds for a in [None, "blank", "pane"]):
-            cmds = []
-
-        if (
-            isinstance(cmds, list)
-            and len(cmds) == 1
-            and any(a in cmds for a in [None, "blank", "pane"])
-        ):
-            cmds = []
-
-        for cmd_idx, cmd in enumerate(cmds):
-            if isinstance(cmd, str):
-                cmds[cmd_idx] = {"cmd": cmd}
-            cmds[cmd_idx]["cmd"] = expandshell(cmds[cmd_idx]["cmd"])
-
-        p["shell_command"] = cmds
-    else:
-        p["shell_command"] = []
-    return p
+    if isinstance(p, dict):
+        if not p:
+            return {"shell_command": []}
+        p["shell_command"] = _expand_shell_commands(p.get("shell_command"))
+        return p
+    if isinstance(p, (str, list)):
+        return {"shell_command": _expand_shell_commands(p)}
+    return {"shell_command": []}
 
 
 def expand(

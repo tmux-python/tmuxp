@@ -8,6 +8,7 @@ import pathlib
 import typing as t
 
 import libtmux
+import libtmux.exc
 import pytest
 from libtmux.server import Server
 from libtmux.session import Session
@@ -526,7 +527,7 @@ def test_load_plugins(
     monkeypatch_plugin_test_packages: None,
 ) -> None:
     """Test loading via tmuxp load with plugins."""
-    from tmuxp_test_plugin_bwb.plugin import (  # type: ignore
+    from tmuxp_test_plugin_bwb.plugin import (
         PluginBeforeWorkspaceBuilder,
     )
 

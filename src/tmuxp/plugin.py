@@ -161,14 +161,8 @@ def setup_plugin_config(
     default_config: Config = DEFAULT_CONFIG,
 ) -> Config:
     """Initialize tmuxp plugin configuration."""
-    new_config = config.copy()
-    for default_key, default_value in default_config.items():
-        if default_key not in new_config:
-            new_config[default_key] = default_value  # type:ignore
-
-    assert validate_plugin_config(new_config)
-
-    return new_config
+    # Keep supplied keys in their original order, then append missing defaults.
+    return {**config, **default_config, **config}
 
 
 class TmuxpPlugin:

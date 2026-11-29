@@ -9,8 +9,6 @@ from tmuxp.plugin import TmuxpPlugin
 if t.TYPE_CHECKING:
     from typing_extensions import Unpack
 
-    from tmuxp._internal.types import PluginConfigSchema
-
     from ._types import PluginTestConfigSchema
 
 
@@ -23,13 +21,7 @@ class MyTestTmuxpPlugin(TmuxpPlugin):
         libtmux_version = config.pop("libtmux_version", None)
         tmuxp_version = config.pop("tmuxp_version", None)
 
-        t.cast("PluginConfigSchema", config)
-
-        assert "tmux_version" not in config
-
-        # tests/fixtures/pluginsystem/partials/test_plugin_helpers.py:24: error: Extra
-        # argument "tmux_version" from **args for "__init__" of "TmuxpPlugin"  [misc]
-        super().__init__(**config)  # type:ignore
+        super().__init__(**config)
 
         # WARNING! This should not be done in anything but a test
         if tmux_version:

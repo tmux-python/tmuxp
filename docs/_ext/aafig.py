@@ -14,6 +14,7 @@ See the README file for details.
 
 from __future__ import annotations
 
+import dataclasses
 import locale
 import logging
 import pathlib
@@ -29,6 +30,8 @@ from sphinx.util.osutil import ensuredir, relative_uri
 
 if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
+
+    OptionValue = str | float | bool | None
 
 
 try:
@@ -54,7 +57,7 @@ def merge_dict(
 
 def get_basename(
     text: str,
-    options: dict[str, str],
+    options: dict[str, OptionValue],
     prefix: str | None = "aafig",
 ) -> str:
     options = options.copy()
@@ -67,6 +70,12 @@ def get_basename(
 
 class AafigError(SphinxError):
     category = "aafig error"
+
+
+@dataclasses.dataclass
+class _Figure:
+    text: str
+    options: dict[str, OptionValue]
 
 
 class AafigDirective(images.Image):
@@ -106,7 +115,8 @@ class AafigDirective(images.Image):
         if isinstance(image_node, nodes.system_message):
             return [image_node]
         text = "\n".join(self.content)
-        image_node.aafig = {"options": aafig_options, "text": text}  # type: ignore[attr-defined]
+        if isinstance(image_node, nodes.image):
+            image_node["aafig"] = _Figure(text, aafig_options)
         return [image_node]
 
 
@@ -118,15 +128,18 @@ def render_aafig_images(app: Sphinx, doctree: nodes.Node) -> None:
             "aafigure module not installed, ASCII art images "
             "will be rendered as literal text",
         )
-    for img in doctree.traverse(nodes.image):
-        if not hasattr(img, "aafig"):
+    for img in doctree.findall(nodes.image):
+        if "aafig" not in img:
             continue
         if aafigure is None:
             continue
-        options = img.aafig["options"]
-        text = img.aafig["text"]
+        figure = img["aafig"]
+        if not isinstance(figure, _Figure):
+            continue
+        options, text = figure.options, figure.text
         format_ = app.builder.format
-        merge_dict(options, app.builder.config.aafig_default_options)
+        for key, value in app.builder.config.aafig_default_options.items():
+            options.setdefault(key, value)
         if format_ in format_map:
             options["format"] = format_map[format_]
         else:
@@ -166,13 +179,16 @@ class AafigureNotInstalled(AafigError):
 def render_aafigure(
     app: Sphinx,
     text: str,
-    options: dict[str, str],
+    options: dict[str, OptionValue],
 ) -> tuple[str, str, str | None, str | None]:
     """Render an ASCII art figure into the requested format output file."""
     if aafigure is None:
         raise AafigureNotInstalled
 
-    fname = get_basename(text, options)
+    output_format = options["format"]
+    if not isinstance(output_format, str):
+        msg = "Expected a string output format"
+        raise AafigError(msg)
     fname = "{}.{}".format(get_basename(text, options), options["format"])
     if app.builder.format == "html":
         # HTML
@@ -196,7 +212,7 @@ def render_aafigure(
     try:
         if path.isfile(outfn):
             extra = None
-            if options["format"].lower() == "svg":
+            if output_format.lower() == "svg":
                 f = None
                 try:
                     try:
@@ -221,8 +237,12 @@ def render_aafigure(
         raise AafigError(str(e)) from e
 
     extra = None
-    if options["format"].lower() == "svg":
-        extra = visitor.get_size_attrs()
+    if output_format.lower() == "svg":
+        size_attrs = visitor.get_size_attrs()
+        if not isinstance(size_attrs, str):
+            msg = "Expected SVG size attributes"
+            raise AafigError(msg)
+        extra = size_attrs
         pathlib.Path(metadata_fname).write_text(
             extra,
             encoding=locale.getpreferredencoding(False),

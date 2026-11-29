@@ -30,7 +30,7 @@ from tmuxp.workspace.builder.classic import ClassicWorkspaceBuilder
 from tmuxp.workspace.loader import expandshell
 
 if t.TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
     from tmuxp.workspace.builder.protocol import WorkspaceBuilderProtocol
 
@@ -115,7 +115,7 @@ def resolve_builder_paths(
 @contextlib.contextmanager
 def prepended_sys_path(
     paths: list[pathlib.Path] | None,
-) -> Iterator[None]:
+) -> Generator[None, None, None]:
     """Temporarily prepend directories to ``sys.path``, restoring it on exit.
 
     Paths are prepended in order (first entry ends up at ``sys.path[0]``). An

@@ -184,7 +184,7 @@ class Colors:
         if os.environ.get("FORCE_COLOR"):
             return True
 
-        return sys.stdout.isatty()
+        return bool(sys.stdout.isatty())
 
     def _colorize(
         self, text: str, fg: str, bold: bool = False, dim: bool = False
@@ -788,6 +788,24 @@ def style(
     '\x1b[32m...'
     >>> "hello" in style("hello", fg="green")
     True
+
+    Malformed RGB tuples raise an error. An empty tuple leaves the foreground
+    unchanged, like other falsy color values.
+
+    >>> style("test", fg=(255, 128))
+    Traceback (most recent call last):
+    ...
+    tmuxp._internal.colors.UnknownStyleColor: Unknown color (255, 128)
+    >>> style("test", fg=(255, 128, 0, 64))
+    Traceback (most recent call last):
+    ...
+    tmuxp._internal.colors.UnknownStyleColor: Unknown color (255, 128, 0, 64)
+    >>> style("test", fg=(255.5, 128, 0))
+    Traceback (most recent call last):
+    ...
+    tmuxp._internal.colors.UnknownStyleColor: Unknown color (255.5, 128, 0)
+    >>> style("test", fg=(), reset=False)
+    'test'
     """
     if not isinstance(text, str):
         text = str(text)

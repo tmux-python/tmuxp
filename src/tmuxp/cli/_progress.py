@@ -173,7 +173,7 @@ def render_bar(done: int, total: int, width: int = BAR_WIDTH) -> str:
     return "█" * filled + "░" * (width - filled)
 
 
-class _SafeFormatMap(dict):  # type: ignore[type-arg]
+class _SafeFormatMap(dict[str, int | str]):
     """dict subclass that returns ``{key}`` for missing keys in format_map."""
 
     def __missing__(self, key: str) -> str:
@@ -517,7 +517,7 @@ class BuildTree:
             lines.append(_truncate_visible(line, width - 1, suffix=""))
         return lines
 
-    def _context(self) -> dict[str, t.Any]:
+    def _context(self) -> dict[str, int | str]:
         """Return the current build-state token dict for template rendering.
 
         Examples
@@ -916,7 +916,7 @@ class Spinner:
         """
         self.message = message
 
-    def _build_extra(self) -> dict[str, t.Any]:
+    def _build_extra(self) -> dict[str, str]:
         """Return spinner-owned template tokens (colored bar, status_icon).
 
         These are separated from :meth:`BuildTree._context` to keep ANSI/color
@@ -1072,12 +1072,12 @@ class Spinner:
         """
         tree = self._build_tree
         ctx = tree._context()
-        extra: dict[str, t.Any] = {
+        summary = ctx["summary"]
+        assert isinstance(summary, str)
+        extra = {
             "session": self.colors.highlight(tree.session_name or ""),
-            "workspace_path": self.colors.info(ctx.get("workspace_path", "")),
-            "summary": self.colors.muted(ctx.get("summary", ""))
-            if ctx.get("summary")
-            else "",
+            "workspace_path": self.colors.info(tree.workspace_path),
+            "summary": self.colors.muted(summary) if summary else "",
         }
         return SUCCESS_TEMPLATE.format_map(_SafeFormatMap({**ctx, **extra}))
 

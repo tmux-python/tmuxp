@@ -263,26 +263,6 @@ def test_style_with_valid_rgb_tuple() -> None:
     assert "test" in result
 
 
-def test_style_with_invalid_2_element_tuple() -> None:
-    """style() should raise UnknownStyleColor for 2-element tuple."""
-    with pytest.raises(UnknownStyleColor):
-        style("test", fg=(255, 128))  # type: ignore[arg-type]
-
-
-def test_style_with_invalid_4_element_tuple() -> None:
-    """style() should raise UnknownStyleColor for 4-element tuple."""
-    with pytest.raises(UnknownStyleColor):
-        style("test", fg=(255, 128, 0, 64))  # type: ignore[arg-type]
-
-
-def test_style_with_empty_tuple() -> None:
-    """style() treats empty tuple as 'no color' (falsy value)."""
-    result = style("test", fg=())  # type: ignore[arg-type]
-    # Empty tuple is falsy, so no fg color is applied
-    assert "test" in result
-    assert "\033[38" not in result  # No foreground color escape
-
-
 def test_style_with_rgb_value_too_high() -> None:
     """style() should reject RGB values > 255."""
     with pytest.raises(UnknownStyleColor):
@@ -293,12 +273,6 @@ def test_style_with_rgb_value_negative() -> None:
     """style() should reject negative RGB values."""
     with pytest.raises(UnknownStyleColor):
         style("test", fg=(-1, 128, 0))
-
-
-def test_style_with_rgb_non_integer() -> None:
-    """style() should reject non-integer RGB values."""
-    with pytest.raises(UnknownStyleColor):
-        style("test", fg=(255.5, 128, 0))  # type: ignore[arg-type]
 
 
 # heading() method tests

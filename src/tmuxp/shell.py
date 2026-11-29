@@ -1,8 +1,8 @@
-# mypy: allow-untyped-calls
 """Utility and helper methods for tmuxp."""
 
 from __future__ import annotations
 
+import importlib
 import logging
 import os
 import pathlib
@@ -11,7 +11,7 @@ import typing as t
 logger = logging.getLogger(__name__)
 
 if t.TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
     from types import ModuleType
     from typing import NotRequired, TypeAlias
 
@@ -19,6 +19,8 @@ if t.TYPE_CHECKING:
     from libtmux.server import Server
     from libtmux.session import Session
     from libtmux.window import Window
+    from ptpython.python_input import PythonInput
+    from ptpython.repl import PythonRepl
     from typing_extensions import TypedDict, Unpack
 
     CLIShellLiteral: TypeAlias = t.Literal[
@@ -94,13 +96,67 @@ if t.TYPE_CHECKING:
         pane: Pane | None
 
 
+_Value = t.TypeVar("_Value")
+
+
+class _IPShell(t.Protocol):
+    def mainloop(self) -> None: ...
+
+
+@t.runtime_checkable
+class _LegacyIPython(t.Protocol):
+    def IPShell(self, *, argv: list[str], user_ns: LaunchImports) -> _IPShell: ...
+
+
+@t.runtime_checkable
+class _ShellConfig(t.Protocol):
+    def run_config(self, repl: PythonInput, /) -> None: ...
+
+
+@t.runtime_checkable
+class _LegacyRepl(_ShellConfig, t.Protocol):
+    def embed(
+        self,
+        namespace: dict[str, _Value],
+        /,
+        *,
+        history_filename: str,
+        vi_mode: bool,
+        configure: Callable[[PythonRepl], None],
+    ) -> None: ...
+
+
+@t.runtime_checkable
+class _LegacyPtIPython(t.Protocol):
+    def embed(
+        self,
+        *,
+        user_ns: LaunchImports,
+        history_filename: str,
+        vi_mode: bool,
+        configure: Callable[[PythonRepl], None],
+    ) -> None: ...
+
+
+_ModuleAPI = t.TypeVar("_ModuleAPI")
+
+
+def _shell_module(name: str, api: type[_ModuleAPI]) -> _ModuleAPI:
+    """Load an optional shell module and check its required entry points."""
+    module = importlib.import_module(name)
+    if isinstance(module, api):
+        return module
+    msg = f"{name} does not provide the expected shell interface"
+    raise ImportError(msg)
+
+
 def has_ipython() -> bool:
     """Return True if ipython is installed."""
     try:
         from IPython import start_ipython  # NOQA: F401
     except ImportError:
         try:
-            from IPython.Shell import IPShell  # NOQA: F401
+            _shell_module("IPython.Shell", _LegacyIPython)
         except ImportError:
             return False
 
@@ -110,10 +166,10 @@ def has_ipython() -> bool:
 def has_ptpython() -> bool:
     """Return True if ptpython is installed."""
     try:
-        from ptpython.repl import embed, run_config  # F401
+        _shell_module("ptpython.repl", _LegacyRepl)
     except ImportError:
         try:
-            from prompt_toolkit.contrib.repl import embed, run_config  # NOQA: F401
+            _shell_module("prompt_toolkit.contrib.repl", _LegacyRepl)
         except ImportError:
             return False
 
@@ -123,12 +179,12 @@ def has_ptpython() -> bool:
 def has_ptipython() -> bool:
     """Return True if ptpython + ipython are both installed."""
     try:
-        from ptpython.ipython import embed  # F401
-        from ptpython.repl import run_config  # F401
+        _shell_module("ptpython.ipython", _LegacyPtIPython)
+        _shell_module("ptpython.repl", _ShellConfig)
     except ImportError:
         try:
-            from prompt_toolkit.contrib.ipython import embed  # NOQA: F401
-            from prompt_toolkit.contrib.repl import run_config  # NOQA: F401
+            _shell_module("prompt_toolkit.contrib.ipython", _LegacyPtIPython)
+            _shell_module("prompt_toolkit.contrib.repl", _ShellConfig)
         except ImportError:
             return False
 
@@ -189,7 +245,7 @@ def get_ipython_arguments() -> list[str]:
 def get_ipython(
     options: LaunchOptionalImports,
     **extra_args: dict[str, t.Any],
-) -> t.Any:
+) -> Callable[[], None]:
     """Return ipython shell."""
     try:
         from IPython import start_ipython
@@ -205,28 +261,32 @@ def get_ipython(
         # Explicitly pass an empty list as arguments, because otherwise
         # IPython would use sys.argv from this script.
         # Notebook not supported for IPython < 0.11.
-        from IPython.Shell import IPShell
+        legacy = _shell_module("IPython.Shell", _LegacyIPython)
 
         def launch_ipython() -> None:
             imported_objects = get_launch_args(**options)
-            shell = IPShell(argv=[], user_ns=imported_objects)
+            shell = legacy.IPShell(argv=[], user_ns=imported_objects)
             shell.mainloop()
 
         return launch_ipython
 
 
-def get_ptpython(options: LaunchOptionalImports, vi_mode: bool = False) -> t.Any:
+def get_ptpython(
+    options: LaunchOptionalImports, vi_mode: bool = False
+) -> Callable[[], None]:
     """Return ptpython shell."""
     try:
         from ptpython.repl import embed, run_config
     except ImportError:
-        from prompt_toolkit.contrib.repl import embed, run_config
+        legacy = _shell_module("prompt_toolkit.contrib.repl", _LegacyRepl)
+        embed = legacy.embed
+        run_config = legacy.run_config
 
     def launch_ptpython() -> None:
         imported_objects = get_launch_args(**options)
         history_filename = str(pathlib.Path("~/.ptpython_history").expanduser())
         embed(
-            globals=imported_objects,
+            dict(imported_objects),
             history_filename=history_filename,
             vi_mode=vi_mode,
             configure=run_config,
@@ -235,7 +295,9 @@ def get_ptpython(options: LaunchOptionalImports, vi_mode: bool = False) -> t.Any
     return launch_ptpython
 
 
-def get_ptipython(options: LaunchOptionalImports, vi_mode: bool = False) -> t.Any:
+def get_ptipython(
+    options: LaunchOptionalImports, vi_mode: bool = False
+) -> Callable[[], None]:
     """Based on django-extensions.
 
     Run renamed to launch, get_imported_objects renamed to get_launch_args
@@ -245,8 +307,10 @@ def get_ptipython(options: LaunchOptionalImports, vi_mode: bool = False) -> t.An
         from ptpython.repl import run_config
     except ImportError:
         # prompt_toolkit < v0.27
-        from prompt_toolkit.contrib.ipython import embed
-        from prompt_toolkit.contrib.repl import run_config
+        embed = _shell_module("prompt_toolkit.contrib.ipython", _LegacyPtIPython).embed
+        run_config = _shell_module(
+            "prompt_toolkit.contrib.repl", _ShellConfig
+        ).run_config
 
     def launch_ptipython() -> None:
         imported_objects = get_launch_args(**options)
@@ -282,9 +346,17 @@ def get_launch_args(**kwargs: Unpack[LaunchOptionalImports]) -> LaunchImports:
     }
 
 
-def get_code(use_pythonrc: bool, imported_objects: LaunchImports) -> t.Any:
+def get_code(
+    use_pythonrc: bool, imported_objects: Mapping[str, _Value]
+) -> Callable[[], None]:
     """Launch basic python shell via :mod:`code`."""
     import code
+
+    namespace = (
+        imported_objects
+        if isinstance(imported_objects, dict)
+        else dict(imported_objects)
+    )
 
     try:
         # Try activating rlcompleter, because it's handy.
@@ -298,7 +370,7 @@ def get_code(use_pythonrc: bool, imported_objects: LaunchImports) -> t.Any:
 
         readline.set_completer(
             rlcompleter.Completer(
-                imported_objects,  # type:ignore
+                namespace,
             ).complete,
         )
         # Enable tab completion on systems using libedit (e.g. macOS).
@@ -327,11 +399,11 @@ def get_code(use_pythonrc: bool, imported_objects: LaunchImports) -> t.Any:
             # PYTHONSTARTUP prints an exception and continues.
             exec(
                 compile(pythonrc_code, pythonrc, "exec"),
-                imported_objects,  # type:ignore
+                namespace,
             )
 
     def launch_code() -> None:
-        code.interact(local=imported_objects)  # type:ignore
+        code.interact(local=namespace)
 
     return launch_code
 

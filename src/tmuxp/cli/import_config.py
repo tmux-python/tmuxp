@@ -149,8 +149,8 @@ def create_import_subparser(
     try:
         import shtab
 
-        teamocil_workspace_file.complete = shtab.FILE  # type: ignore
-        tmuxinator_workspace_file.complete = shtab.FILE  # type: ignore
+        vars(teamocil_workspace_file)["complete"] = shtab.FILE
+        vars(tmuxinator_workspace_file)["complete"] = shtab.FILE
     except ImportError:
         pass
 
