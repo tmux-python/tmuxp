@@ -419,9 +419,10 @@ def test_expand_synchronize(
     ]
     assert bool(synchronize_warnings) is expect_warning
     if expect_warning:
-        warning = t.cast(t.Any, synchronize_warnings[0])
-        assert warning.tmux_session == f"sync-{test_id}"
-        assert warning.tmux_window == "main"
+        assert getattr(synchronize_warnings[0], "tmux_session", None) == (
+            f"sync-{test_id}"
+        )
+        assert getattr(synchronize_warnings[0], "tmux_window", None) == "main"
 
 
 class ShellCommandAfterFixture(t.NamedTuple):

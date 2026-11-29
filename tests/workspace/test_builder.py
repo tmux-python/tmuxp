@@ -1080,14 +1080,15 @@ def test_shell_command_after_runs_once_per_pane_when_synchronized(
     window_config: dict[str, t.Any] = {
         "window_name": f"sync-cmds-{test_id}",
         "shell_command_after": [
-            "echo __SYNC_AF''TER__",
-            "echo __SYNC_DO''NE__",
+            "printf '\\n__SYNC_AFTER__\\n'",
+            "printf '\\n__SYNC_DONE__\\n'",
         ],
         "panes": ["echo pane0", "echo pane1"],
     }
     window_config.update(window_extra)
     workspace: dict[str, t.Any] = {
         "session_name": session.name,
+        "workspace_builder_options": {"pane_readiness": "always"},
         "windows": [window_config],
     }
     workspace = loader.expand(workspace)
