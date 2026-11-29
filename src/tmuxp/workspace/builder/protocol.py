@@ -30,14 +30,15 @@ class WorkspaceBuilderProtocol(t.Protocol):
 
     A conforming builder is constructed with at least ``session_config`` and
     ``server`` (plus the optional ``plugins`` and ``on_*`` callbacks the classic
-    builder accepts). It exposes :meth:`build`, surfaces the populated tmux
-    session via :attr:`session`, and honors the plugin/progress integration
-    points the CLI drives.
+    builder accepts). It exposes :meth:`build`, surfaces the target
+    :class:`~libtmux.Server` on ``server`` and the populated tmux session via
+    :attr:`session`, and honors the plugin/progress integration points the CLI
+    drives.
 
-    Because the protocol carries data members (``session``, ``plugins``, the
-    ``on_*`` callbacks), validate *instances* with :func:`isinstance`;
-    class-level ``issubclass`` checks are not supported for runtime-checkable
-    protocols with non-method members.
+    Because the protocol carries data members (``server``, ``session``,
+    ``plugins``, the ``on_*`` callbacks), validate *instances* with
+    :func:`isinstance`; class-level ``issubclass`` checks are not supported for
+    runtime-checkable protocols with non-method members.
 
     Examples
     --------
@@ -52,6 +53,7 @@ class WorkspaceBuilderProtocol(t.Protocol):
     ...     on_build_event = None
     ...     def __init__(self, session_config, server, **kwargs):
     ...         self._session_config = session_config
+    ...         self.server = server
     ...     def build(self, session=None, append=False):
     ...         ...
     ...     def session_exists(self, session_name):
@@ -71,6 +73,7 @@ class WorkspaceBuilderProtocol(t.Protocol):
     False
     """
 
+    server: Server
     plugins: list[t.Any]
     on_progress: t.Callable[[str], None] | None
     on_before_script: t.Callable[[], None] | None

@@ -4,17 +4,18 @@ from __future__ import annotations
 
 import logging
 import os
+import pathlib
 import shlex
 import subprocess
 import sys
 import typing as t
 
+from libtmux.exc import LibTmuxException
+
 from . import exc
 from .log import tmuxp_echo
 
 if t.TYPE_CHECKING:
-    import pathlib
-
     from libtmux.pane import Pane
     from libtmux.server import Server
     from libtmux.session import Session
@@ -132,13 +133,33 @@ def oh_my_zsh_auto_title() -> None:
 
 
 def get_current_pane(server: Server) -> Pane | None:
-    """Return Pane if one found in env."""
-    if os.getenv("TMUX_PANE") is not None:
+    """Return Pane if one found in env on ``server``."""
+    pane_id = os.getenv("TMUX_PANE")
+    if not pane_id:
+        return None
+
+    try:
+        pane = next(p for p in server.panes if p.pane_id == pane_id)
+    except StopIteration:
+        return None
+
+    env_tmux = os.getenv("TMUX")
+    if env_tmux:
+        env_socket = env_tmux.rsplit(",", 2)[0]
+        if not env_socket:
+            return None
         try:
-            return next(p for p in server.panes if p.pane_id == os.getenv("TMUX_PANE"))
-        except StopIteration:
-            pass
-    return None
+            proc = server.cmd("display-message", "-p", "-t", pane_id, "#{socket_path}")
+        except LibTmuxException:
+            return None
+        if not proc.stdout or not proc.stdout[0]:
+            return None
+        if pathlib.Path(proc.stdout[0]).resolve(strict=False) != pathlib.Path(
+            env_socket,
+        ).resolve(strict=False):
+            return None
+
+    return pane
 
 
 def get_session(

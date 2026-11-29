@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import inspect
 import io
+import os
 import pathlib
 import sys
 import typing as t
@@ -12,6 +13,7 @@ import typing as t
 import libtmux
 import libtmux.exc
 import pytest
+from libtmux.exc import LibTmuxException
 from libtmux.server import Server
 from libtmux.session import Session
 
@@ -187,6 +189,7 @@ windows:
 if t.TYPE_CHECKING:
     from typing import TypeAlias
 
+    from libtmux.pytest_plugin import ServerFactory
     from pytest_mock import MockerFixture
 
     ExpectedOutput: TypeAlias = str | list[str] | None
@@ -357,6 +360,369 @@ def test_regression_00132_session_name_with_dots(
     cli_args = [str(yaml_config)]
     with pytest.raises(libtmux.exc.BadSessionName):
         cli.cli(["load", *cli_args])
+
+
+@pytest.mark.usefixtures("tmuxp_configdir_default")
+def test_load_multi_file_append_coalesces_into_first_sessions_name(
+    tmp_path: pathlib.Path,
+    tmuxp_configdir: pathlib.Path,
+    server: Server,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``tmuxp load f1 f2 --append`` expands once and coalesces into f1's session."""
+    assert server.socket_name is not None
+    monkeypatch.delenv("TMUX", raising=False)
+    monkeypatch.delenv("TMUX_PANE", raising=False)
+    monkeypatch.setenv("TARGET_PREFIX", "~/shared")
+    monkeypatch.chdir(tmp_path)
+
+    (tmuxp_configdir / "first_cfg.yaml").write_text(
+        "session_name: ${TARGET_PREFIX}-target\n"
+        "windows:\n"
+        "  - window_name: from_first\n"
+        "    panes:\n"
+        "      -\n",
+        encoding="utf-8",
+    )
+    (tmuxp_configdir / "second_cfg.yaml").write_text(
+        "session_name: should_not_appear\n"
+        "windows:\n"
+        "  - window_name: from_second\n"
+        "    panes:\n"
+        "      -\n",
+        encoding="utf-8",
+    )
+
+    with contextlib.suppress(SystemExit):
+        cli.cli(
+            [
+                "load",
+                "first_cfg",
+                "second_cfg",
+                "--append",
+                "-d",
+                "-L",
+                server.socket_name,
+                "-y",
+            ],
+        )
+
+    assert server.has_session("~/shared-target")
+    assert not server.has_session(f"{pathlib.Path.home()}/shared-target")
+    assert not server.has_session("should_not_appear")
+    target = server.sessions.get(session_name="~/shared-target")
+    assert target is not None
+    window_names = {w.name for w in target.windows}
+    assert "from_first" in window_names
+    assert "from_second" in window_names
+
+
+@pytest.mark.usefixtures("tmuxp_configdir_default")
+def test_load_multi_file_append_with_new_session_name_overrides_first_cfg(
+    tmp_path: pathlib.Path,
+    tmuxp_configdir: pathlib.Path,
+    server: Server,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``--append -s`` expands once and overrides the first file's session_name."""
+    assert server.socket_name is not None
+    monkeypatch.delenv("TMUX", raising=False)
+    monkeypatch.delenv("TMUX_PANE", raising=False)
+    monkeypatch.setenv("OVERRIDE_PREFIX", "~/explicit")
+    monkeypatch.chdir(tmp_path)
+
+    (tmuxp_configdir / "first_cfg.yaml").write_text(
+        "session_name: from_first_cfg\n"
+        "windows:\n"
+        "  - window_name: from_first\n"
+        "    panes:\n"
+        "      -\n",
+        encoding="utf-8",
+    )
+    (tmuxp_configdir / "second_cfg.yaml").write_text(
+        "session_name: from_second_cfg\n"
+        "windows:\n"
+        "  - window_name: from_second\n"
+        "    panes:\n"
+        "      -\n",
+        encoding="utf-8",
+    )
+
+    with contextlib.suppress(SystemExit):
+        cli.cli(
+            [
+                "load",
+                "first_cfg",
+                "second_cfg",
+                "--append",
+                "-s",
+                "${OVERRIDE_PREFIX}-target",
+                "--no-progress",
+                "-d",
+                "-L",
+                server.socket_name,
+                "-y",
+            ],
+        )
+
+    assert server.has_session("~/explicit-target")
+    assert not server.has_session(f"{pathlib.Path.home()}/explicit-target")
+    assert not server.has_session("from_first_cfg")
+    assert not server.has_session("from_second_cfg")
+    target = server.sessions.get(session_name="~/explicit-target")
+    assert target is not None
+    window_names = {w.name for w in target.windows}
+    assert "from_first" in window_names
+    assert "from_second" in window_names
+
+
+@pytest.mark.usefixtures("tmuxp_configdir_default")
+def test_load_append_inside_tmux_targets_current_session_not_same_named_session(
+    tmp_path: pathlib.Path,
+    tmuxp_configdir: pathlib.Path,
+    server: Server,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Inside tmux, ``--append`` targets current session over same-named background."""
+    assert server.socket_name is not None
+    monkeypatch.chdir(tmp_path)
+
+    work = server.new_session(session_name="work", window_name="initial")
+    bg_myproj = server.new_session(session_name="myproj", window_name="bg_only")
+
+    work_pane = work.active_window.active_pane
+    assert work_pane is not None
+    assert work_pane.pane_id is not None
+
+    server_socket = server.cmd(
+        "display-message",
+        "-p",
+        "-t",
+        work_pane.pane_id,
+        "#{socket_path}",
+    ).stdout[0]
+    monkeypatch.setenv("TMUX", f"{server_socket},12345,0")
+    monkeypatch.setenv("TMUX_PANE", work_pane.pane_id)
+
+    (tmuxp_configdir / "myproj.yaml").write_text(
+        "session_name: myproj\n"
+        "windows:\n"
+        "  - window_name: from_single\n"
+        "    panes:\n"
+        "      -\n",
+        encoding="utf-8",
+    )
+    (tmuxp_configdir / "multi_first.yaml").write_text(
+        "session_name: myproj\n"
+        "windows:\n"
+        "  - window_name: from_multi_1\n"
+        "    panes:\n"
+        "      -\n",
+        encoding="utf-8",
+    )
+    (tmuxp_configdir / "multi_second.yaml").write_text(
+        "session_name: extra\n"
+        "windows:\n"
+        "  - window_name: from_multi_2\n"
+        "    panes:\n"
+        "      -\n",
+        encoding="utf-8",
+    )
+
+    with contextlib.suppress(SystemExit):
+        cli.cli(["load", "myproj", "--append", "-L", server.socket_name])
+
+    assert {w.name for w in work.windows} == {"initial", "from_single"}
+    assert {w.name for w in bg_myproj.windows} == {"bg_only"}
+    capsys.readouterr()
+
+    with contextlib.suppress(SystemExit):
+        cli.cli(
+            [
+                "load",
+                "multi_first",
+                "multi_second",
+                "--append",
+                "--no-progress",
+                "-L",
+                server.socket_name,
+            ],
+        )
+
+    out = capsys.readouterr().out
+    assert "Loaded workspace: work" in out
+    assert "Loaded workspace: myproj" not in out
+    assert "Loaded workspace: extra" not in out
+    assert {w.name for w in work.windows} == {
+        "initial",
+        "from_single",
+        "from_multi_1",
+        "from_multi_2",
+    }
+    assert {w.name for w in bg_myproj.windows} == {"bg_only"}
+    assert not server.has_session("extra")
+
+
+@pytest.mark.usefixtures("tmuxp_configdir_default")
+def test_load_multi_file_append_cross_server_ignores_outer_tmux_pane_collision(
+    tmp_path: pathlib.Path,
+    tmuxp_configdir: pathlib.Path,
+    server: Server,
+    TestServer: ServerFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Cross-server ``-L`` ``--append`` ignores ``%0`` from outer ``$TMUX``."""
+    assert server.socket_name is not None
+    monkeypatch.chdir(tmp_path)
+
+    outer_server = TestServer()
+    outer_session = outer_server.new_session(
+        session_name="outer_work",
+        window_name="outer_win",
+    )
+    unrelated = server.new_session(
+        session_name="unrelated_on_target",
+        window_name="stay_untouched",
+    )
+
+    outer_pane = outer_session.active_window.active_pane
+    target_pane = unrelated.active_window.active_pane
+    assert outer_pane is not None
+    assert target_pane is not None
+    assert outer_pane.pane_id == "%0"
+    assert target_pane.pane_id == "%0"
+
+    outer_socket = outer_server.cmd(
+        "display-message",
+        "-p",
+        "-t",
+        outer_pane.pane_id,
+        "#{socket_path}",
+    ).stdout[0]
+    monkeypatch.setenv("TMUX", f"{outer_socket},123,0")
+    monkeypatch.setenv("TMUX_PANE", outer_pane.pane_id)
+
+    (tmuxp_configdir / "first_cfg.yaml").write_text(
+        "session_name: coalesced_target\n"
+        "windows:\n"
+        "  - window_name: from_first\n"
+        "    panes:\n"
+        "      -\n",
+        encoding="utf-8",
+    )
+    (tmuxp_configdir / "second_cfg.yaml").write_text(
+        "session_name: should_not_appear\n"
+        "windows:\n"
+        "  - window_name: from_second\n"
+        "    panes:\n"
+        "      -\n",
+        encoding="utf-8",
+    )
+
+    with contextlib.suppress(SystemExit):
+        cli.cli(
+            [
+                "load",
+                "first_cfg",
+                "second_cfg",
+                "--append",
+                "-L",
+                server.socket_name,
+                "-d",
+            ],
+        )
+
+    assert {w.name for w in unrelated.windows} == {"stay_untouched"}
+    assert {w.name for w in outer_session.windows} == {"outer_win"}
+    assert server.has_session("coalesced_target")
+    assert not server.has_session("should_not_appear")
+    target = server.sessions.get(session_name="coalesced_target")
+    assert target is not None
+    assert {w.name for w in target.windows} == {"from_first", "from_second"}
+
+
+@pytest.mark.usefixtures("tmuxp_configdir_default")
+def test_load_multi_file_append_attached_runs_reattach_plugins_and_restores_tmux_env(
+    monkeypatch_plugin_test_packages: None,
+    tmp_path: pathlib.Path,
+    tmuxp_configdir: pathlib.Path,
+    server: Server,
+    TestServer: ServerFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Attached multi-file ``--append`` runs reattach plugins and restores ``$TMUX``."""
+    assert server.socket_name is not None
+    outer_server = TestServer()
+    outer_session = outer_server.new_session(
+        session_name="outer_client",
+        window_name="outer_win",
+    )
+    unrelated = server.new_session(
+        session_name="unrelated_bg",
+        window_name="bg_win",
+    )
+
+    outer_pane = outer_session.active_window.active_pane
+    target_pane = unrelated.active_window.active_pane
+    assert outer_pane is not None
+    assert target_pane is not None
+    assert outer_pane.pane_id == "%0"
+    assert target_pane.pane_id == "%0"
+
+    outer_socket = outer_server.cmd(
+        "display-message",
+        "-p",
+        "-t",
+        outer_pane.pane_id,
+        "#{socket_path}",
+    ).stdout[0]
+    tmux_val = f"{outer_socket},999,0"
+    monkeypatch.setenv("TMUX", tmux_val)
+    monkeypatch.setenv("TMUX_PANE", outer_pane.pane_id)
+    monkeypatch.chdir(tmp_path)
+
+    (tmuxp_configdir / "first_cfg.yaml").write_text(
+        "session_name: shared_target\n"
+        "windows:\n"
+        "  - window_name: from_first\n"
+        "    panes:\n"
+        "      -\n",
+        encoding="utf-8",
+    )
+    (tmuxp_configdir / "second_cfg.yaml").write_text(
+        "session_name: should_not_appear\n"
+        "plugins:\n"
+        "  - tmuxp_test_plugin_r.plugin.PluginReattach\n"
+        "windows:\n"
+        "  - window_name: from_second\n"
+        "    panes:\n"
+        "      -\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(LibTmuxException):
+        cli.cli(
+            [
+                "load",
+                "first_cfg",
+                "second_cfg",
+                "--append",
+                "-L",
+                server.socket_name,
+                "-y",
+            ],
+        )
+
+    assert os.environ.get("TMUX") == tmux_val
+    assert {w.name for w in unrelated.windows} == {"bg_win"}
+    assert server.has_session("plugin_test_r")
+    assert not server.has_session("should_not_appear")
+    target = server.sessions.get(session_name="plugin_test_r")
+    assert target is not None
+    window_names = {w.name for w in target.windows}
+    assert "from_first" in window_names
+    assert "from_second" in window_names
 
 
 class ZshAutotitleTestFixture(t.NamedTuple):
@@ -871,6 +1237,7 @@ def test_load_append_windows_to_current_session(
     assert len(server.windows) == 3
 
     # Assign an active pane to the session
+    monkeypatch.delenv("TMUX", raising=False)
     assert server.panes[0].pane_id
     monkeypatch.setenv("TMUX_PANE", server.panes[0].pane_id)
 
@@ -934,8 +1301,6 @@ def test_progress_disable_logic(
         monkeypatch.setenv("TMUXP_PROGRESS", env_value)
     else:
         monkeypatch.delenv("TMUXP_PROGRESS", raising=False)
-
-    import os
 
     result = no_progress_flag or os.getenv("TMUXP_PROGRESS", "1") == "0"
     assert result is expected_disabled
