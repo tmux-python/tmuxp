@@ -36,13 +36,21 @@ Run the developmental install with:
 $ tmuxp@next load yoursession
 ```
 
-## tmuxp 1.84.0 (Yet to be released)
+## tmuxp 1.85.0 (Yet to be released)
 
 <!-- To maintainers and contributors: Please add notes for the forthcoming version below -->
 
 <!-- KEEP THIS PLACEHOLDER - DO NOT REMOVE OR MODIFY THIS LINE -->
 _Notes on the upcoming release will go here._
 <!-- END PLACEHOLDER - ADD NEW CHANGELOG ENTRIES BELOW THIS LINE -->
+
+## tmuxp 1.84.0 (2026-11-28)
+
+tmuxp 1.84.0 updates libtmux to 0.70.0. `tmuxp shell` no longer writes
+`tmux list-sessions` lines to standard output before running `-c` or opening an
+interactive console, and `tmuxp` prints its `"tmux not found."` message instead
+of an `OSError` traceback when a `tmux` file on `PATH` is non-executable or
+malformed.
 
 ### Dependencies
 
@@ -53,7 +61,7 @@ See the
 
 ### Fixes
 
-#### `tmuxp shell` suppresses `list-sessions` output and CLI startup catches unusable `tmux` binaries
+#### `tmuxp shell` suppresses `list-sessions` output and CLI startup catches unusable `tmux` binaries (#1114)
 
 `tmuxp shell` no longer writes `tmux list-sessions` lines to standard output
 before running `-c` or opening an interactive Python console, and `tmuxp`
