@@ -25,6 +25,99 @@ _Notes on the upcoming release will be added here_
 
 <!-- Maintainers, insert changes / features for the next release here -->
 
+## tmuxp 1.85.x (unreleased)
+
+### Shorthand panes and commands (#1115, #1012)
+
+#### Workspace files and CLI
+
+No migration is required for valid workspace files. Existing YAML and JSON
+workspace files and {ref}`tmuxp load <cli-load>`,
+{ref}`tmuxp freeze <cli-freeze>`, {ref}`tmuxp convert <cli-convert>`,
+{ref}`tmuxp ls <cli-ls>`, and {ref}`tmuxp search <cli-search>` work without
+modification:
+
+- Windows setting `panes: []` or leaving `panes:` empty (`null`) open with a
+  single blank pane and inherit `shell_command_before` in `tmuxp load` (and
+  inspect without error in `tmuxp ls --tree` and `tmuxp search`), matching
+  windows that omit `panes` (previously `panes: []` raised {exc}`IndexError`
+  mid-load and `panes: null` raised {exc}`TypeError`).
+- Single-mapping `shell_command` and `shell_command_before` entries (`cmd` with
+  `enter`, `sleep_before`, or `sleep_after`) load without wrapping in a
+  one-item list, and index cleanly in `tmuxp ls --tree` and `tmuxp search`.
+- Malformed `panes`, `shell_command`, or `shell_command_before` entries in
+  workspace files raise `TypeError` (unsupported value types) or
+  {exc}`ValueError` (a non-empty command mapping missing `"cmd"`, or `[{}]` in
+  a command list; previously {exc}`KeyError` or {exc}`RuntimeError`) during
+  expansion before creating a tmux session.
+
+#### Python API
+
+{class}`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder` (and its
+{class}`WorkspaceBuilder <tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder>`
+alias) now builds unexpanded window `panes` and pane `shell_command` shorthands
+— including {func}`~tmuxp.workspace.freezer.freeze` and
+{func}`~tmuxp.workspace.freezer.inline` output — without calling
+{func}`~tmuxp.workspace.loader.expand` first; see {ref}`programmatic-builds`.
+
+Python callers driving `ClassicWorkspaceBuilder` directly may observe two
+behavioral tightenings on malformed or low-level inputs:
+
+- **Up-front `TypeError` / `ValueError` validation before session creation.**
+  Through 1.84.0, invalid `panes` or `shell_command` values failed mid-build
+  inside
+  {meth}`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder.iter_create_windows`
+  or
+  {meth}`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder.iter_create_panes`
+  — after {meth}`~libtmux.Server.new_session` and `before_script` had already
+  executed — raising {exc}`AttributeError`, `KeyError` (such as
+  `KeyError: 'cmd'`), or `TypeError`.
+  {meth}`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder.build` now
+  validates and normalizes every window's `panes` before creating a tmux
+  session, running
+  {meth}`~tmuxp.plugin.TmuxpPlugin.before_workspace_builder` plugin hooks, or
+  executing `before_script`. Unsupported types for `panes`, pane entries,
+  `shell_command`, `shell_command` list items, or `"cmd"` raise `TypeError`,
+  and non-empty `shell_command` mappings (or list entries) missing `"cmd"`
+  raise `ValueError`. When validation aborts `build()`, no session is created
+  on `server` and accessing
+  {attr}`builder.session <tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder.session>`
+  raises {exc}`~tmuxp.exc.SessionMissingWorkspaceException`.
+
+  ```python
+  # Before
+  try:
+      builder.build()
+  except (AttributeError, KeyError, TypeError):
+      leaked = server.sessions.get(
+          session_name=workspace["session_name"],
+          default=None,
+      )
+      if leaked is not None:
+          leaked.kill()
+
+  # After
+  try:
+      builder.build()
+  except (TypeError, ValueError):
+      pass
+  ```
+
+- **Non-mutating normalization in `iter_create_windows()` and
+  `iter_create_panes()`.**
+  `ClassicWorkspaceBuilder` leaves `session_config` unmutated. Both
+  `iter_create_windows()` and `iter_create_panes()` normalize unexpanded
+  `window_config["panes"]` on the fly when called directly, and
+  `iter_create_panes()` yields `(pane, pane_config)` where `pane_config` is a
+  shallow-copied normalized mapping (`{"shell_command": [{"cmd": ...}], ...}`)
+  rather than a reference to `window_config["panes"][i]`. Windows with omitted
+  `panes`, `panes: None`, or `panes: []` (which previously raised `KeyError`,
+  `TypeError`, or `IndexError` in `iter_create_windows()`) normalize to a
+  single blank pane (`[{"shell_command": []}]`), matching the initial pane tmux
+  creates with `new-window`, so `iter_create_panes()` yields once and
+  {attr}`on_build_event <tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder.on_build_event>`
+  reports `pane_total: 1` (and counts `1` toward `session_pane_total`).
+
 ## tmuxp 1.18.0 (2022-10-30)
 
 **Restructuring** (#840)

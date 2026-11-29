@@ -14,18 +14,40 @@ if t.TYPE_CHECKING:
 
 
 def inline(workspace_dict: dict[str, t.Any]) -> t.Any:
-    """Return workspace with inlined shorthands.
+    """Collapse single-item command lists and pane mappings into shorthands.
 
-    Opposite of :func:`~tmuxp.workspace.loader.expand`.
+    Mutates ``workspace_dict`` recursively, compacting single-entry
+    ``shell_command`` and ``shell_command_before`` lists such as :func:`freeze`
+    output. When called on a full workspace dictionary, the result can be
+    serialized to YAML or JSON, or passed directly to
+    :class:`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder`.
 
     Parameters
     ----------
     workspace_dict : dict
+        Workspace or pane mapping to compact in place.
 
     Returns
     -------
-    dict
-        workspace with shorthands inlined.
+    dict[str, Any] | Any
+        Compacted workspace mapping, or the unwrapped command value when called
+        on a single-key pane mapping.
+
+    Examples
+    --------
+    >>> from tmuxp.workspace.freezer import inline
+    >>> inline(
+    ...     {
+    ...         "session_name": "demo",
+    ...         "windows": [
+    ...             {
+    ...                 "window_name": "main",
+    ...                 "panes": [{"shell_command": ["htop"]}],
+    ...             },
+    ...         ],
+    ...     }
+    ... )
+    {'session_name': 'demo', 'windows': [{'window_name': 'main', 'panes': ['htop']}]}
     """
     if (
         "shell_command" in workspace_dict
@@ -57,17 +79,23 @@ def inline(workspace_dict: dict[str, t.Any]) -> t.Any:
 
 
 def freeze(session: Session) -> dict[str, t.Any]:
-    """Freeze live tmux session into a tmuxp workspace.
+    """Snapshot a live tmux session into a workspace dictionary.
+
+    The returned dictionary can be compacted with :func:`inline`, serialized to
+    YAML or JSON, or passed directly to
+    :class:`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder` without
+    calling :func:`~tmuxp.workspace.loader.expand`.
 
     Parameters
     ----------
     session : :class:`libtmux.Session`
-        session object
+        Live tmux session to inspect.
 
     Returns
     -------
     dict
-        tmuxp compatible workspace
+        Workspace dictionary capturing windows, layouts, options, paths, and
+        active commands.
     """
     logger.debug("freezing session", extra={"tmux_session": session.session_name})
 

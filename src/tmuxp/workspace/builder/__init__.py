@@ -1,9 +1,11 @@
-"""Workspace builders: turn an expanded workspace ``dict`` into a tmux session.
+"""Workspace builders: turn a workspace ``dict`` into a tmux session.
 
 :class:`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder` is the default
-implementation. A workspace may select a different builder with the
-``workspace_builder`` config key, resolved by
-:mod:`tmuxp.workspace.builder.registry`.
+implementation. It builds both workspaces hydrated by
+:mod:`tmuxp.workspace.loader` and unexpanded ``panes`` / ``shell_command``
+shorthands (including :func:`~tmuxp.workspace.freezer.freeze` output). A
+workspace may select a different builder with the ``workspace_builder`` key,
+resolved by :mod:`tmuxp.workspace.builder.registry`.
 
 ``WorkspaceBuilder`` remains importable here as a backwards-compatible alias of
 :class:`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder`.

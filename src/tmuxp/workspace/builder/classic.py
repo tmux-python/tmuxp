@@ -460,45 +460,73 @@ class ClassicWorkspaceBuilder:
     >>> bs_start < bs_done < win_start
     True
 
-    The normal phase of loading is:
+    **Unexpanded shorthand workspace:**
 
-    1. Load JSON / YAML file via :class:`pathlib.Path`::
+    ``panes`` and ``shell_command`` shorthands build directly without calling
+    :func:`~tmuxp.workspace.loader.expand`, leaving ``session_config``
+    unmutated:
 
-           from tmuxp._internal import config_reader
-           session_config = config_reader.ConfigReader._load(raw_yaml)
+    >>> shorthand_cfg = {
+    ...     "session_name": "shorthand-demo",
+    ...     "windows": [
+    ...         {
+    ...             "window_name": "work",
+    ...             "layout": "tiled",
+    ...             "panes": [
+    ...                 "pane",
+    ...                 "echo ready",
+    ...                 {"shell_command": ["pwd", "echo done"]},
+    ...                 {"shell_command": "echo inline"},
+    ...             ],
+    ...         },
+    ...         {"window_name": "scratch"},
+    ...     ],
+    ... }
+    >>> builder = ClassicWorkspaceBuilder(
+    ...     session_config=shorthand_cfg,
+    ...     server=server,
+    ... )
+    >>> builder.build()
+    >>> [len(w.panes) for w in builder.session.windows]
+    [4, 1]
+    >>> shorthand_cfg["windows"][0]["panes"][0]
+    'pane'
 
-       The reader automatically detects the file type from :attr:`pathlib.suffix`.
+    **Rebuilding a frozen session:**
 
-       We can also parse raw file::
+    Dictionaries from :func:`~tmuxp.workspace.freezer.freeze` and
+    :func:`~tmuxp.workspace.freezer.inline` pass straight into
+    ``ClassicWorkspaceBuilder``:
 
-           import pathlib
-           from tmuxp._internal import config_reader
+    >>> from tmuxp.workspace.freezer import freeze, inline
+    >>> frozen_cfg = inline(freeze(builder.session))
+    >>> frozen_cfg["session_name"] = "rebuilt-demo"
+    >>> rebuilt = ClassicWorkspaceBuilder(
+    ...     session_config=frozen_cfg,
+    ...     server=server,
+    ... )
+    >>> rebuilt.build()
+    >>> [w.name for w in rebuilt.session.windows]
+    ['work', 'scratch']
 
-           session_config = config_reader.ConfigReader._from_file(
-               pathlib.Path('path/to/config.yaml')
-           )
+    Notes
+    -----
+    ``ClassicWorkspaceBuilder`` normalizes window ``panes`` and pane
+    ``shell_command`` shorthands (``None``, ``"blank"``, ``"pane"``, command
+    strings, command lists, single-string or mapping ``shell_command`` values,
+    and omitted or empty ``panes``) without mutating ``session_config`` or
+    expanding host shell variables (``~``, ``${VAR}``).
 
-    2. :func:`tmuxp.workspace.loader.expand` session_config inline shorthand::
+    When loading a workspace file from disk, run the full loader pipeline
+    before constructing ``ClassicWorkspaceBuilder``:
 
-           from tmuxp.workspace import loader
-           session_config = loader.expand(session_config)
-
-    3. :func:`tmuxp.workspace.loader.trickle` passes down default values from session
-       -> window -> pane if applicable::
-
-           session_config = loader.trickle(session_config)
-
-    4. (You are here) We will create a :class:`libtmux.Session` (a real
-       ``tmux(1)`` session) and iterate through the list of windows, and
-       their panes, returning full :class:`libtmux.Window` and
-       :class:`libtmux.Pane` objects each step of the way::
-
-           workspace = ClassicWorkspaceBuilder(
-               session_config=session_config, server=server
-           )
-
-    It handles the magic of cases where the user may want to start
-    a session inside tmux (when `$TMUX` is in the env variables).
+    1. Parse YAML or JSON with
+       :meth:`tmuxp._internal.config_reader.ConfigReader._from_file`.
+    2. Expand ``~``, ``${VAR}``, and relative paths against the workspace
+       file's directory with :func:`tmuxp.workspace.loader.expand`.
+    3. Propagate ``shell_command_before``, ``start_directory``, and
+       ``suppress_history`` across session, window, and pane scopes with
+       :func:`tmuxp.workspace.loader.trickle`.
     """
 
     server: Server
@@ -621,17 +649,29 @@ class ClassicWorkspaceBuilder:
     def build(self, session: Session | None = None, append: bool = False) -> None:
         """Build tmux workspace in session.
 
-        Optionally accepts ``session`` to build with only session object.
-
-        Without ``session``, it will use :class:`libtmux.Server` at ``self.server``
-        passed in on initialization to create a new Session object.
+        Validates and normalizes all window ``panes`` and ``shell_command``
+        entries before creating a tmux session, invoking
+        ``before_workspace_builder`` plugin hooks, or running ``before_script``.
+        Without ``session``, creates a new :class:`libtmux.Session` on
+        ``self.server``. Leaves ``self.session_config`` unmutated.
 
         Parameters
         ----------
-        session : :class:`libtmux.Session`
-            session to build workspace in
+        session : :class:`libtmux.Session`, optional
+            Existing session to populate instead of creating a new one.
         append : bool
-            append windows in current active session
+            Append windows to ``session`` instead of replacing its initial
+            window.
+
+        Raises
+        ------
+        tmuxp.exc.TmuxpException
+            If both ``session`` and ``self.server`` are unset.
+        TypeError
+            If ``panes``, a pane entry, ``shell_command``, a ``shell_command``
+            list entry, or ``"cmd"`` has an unsupported type.
+        ValueError
+            If a ``shell_command`` mapping omits ``"cmd"``.
         """
         if not session and not self.server:
             msg = (
@@ -825,25 +865,32 @@ class ClassicWorkspaceBuilder:
         session: Session,
         append: bool = False,
     ) -> Iterator[t.Any]:
-        """Return :class:`libtmux.Window` iterating through session config dict.
+        """Create windows in ``session`` from ``self.session_config['windows']``.
 
-        Generator yielding :class:`libtmux.Window` by iterating through
-        ``session_config['windows']``.
-
-        Applies ``window_options`` to window.
+        Normalizes each window's ``panes`` without mutating ``window_config`` to
+        resolve initial ``start_directory``, ``shell``, ``environment``, and
+        pane counts, then applies window ``options``.
 
         Parameters
         ----------
         session : :class:`libtmux.Session`
-            session to create windows in
+            Session in which to create windows.
         append : bool
-            append windows in current active session
+            Append windows to ``session`` instead of replacing its initial
+            window.
 
-        Returns
-        -------
-        tuple of (:class:`libtmux.Window`, ``window_config``)
-            Newly created window, and the section from the tmuxp configuration
-            that was used to create the window.
+        Yields
+        ------
+        tuple[:class:`libtmux.Window`, dict[str, Any]]
+            Created window paired with its ``window_config`` mapping.
+
+        Raises
+        ------
+        TypeError
+            If ``panes``, a pane entry, ``shell_command``, a ``shell_command``
+            list entry, or ``"cmd"`` has an unsupported type.
+        ValueError
+            If a ``shell_command`` mapping omits ``"cmd"``.
         """
         for window_iterator, window_config in enumerate(
             self.session_config["windows"],
@@ -928,22 +975,33 @@ class ClassicWorkspaceBuilder:
         window: Window,
         window_config: dict[str, t.Any],
     ) -> Iterator[t.Any]:
-        """Return :class:`libtmux.Pane` iterating through window config dict.
+        """Create panes for ``window`` and send their ``shell_command`` entries.
 
-        Run ``shell_command`` with ``$ tmux send-keys``.
+        Normalizes unexpanded ``panes`` and ``shell_command`` shorthands without
+        mutating ``window_config``. Omitted or empty ``panes`` yields the
+        window's initial blank pane.
 
         Parameters
         ----------
         window : :class:`libtmux.Window`
-            window to create panes for
+            Window to populate with panes.
         window_config : dict
-            config section for window
+            Window mapping from the workspace dictionary.
 
-        Returns
-        -------
-        tuple of (:class:`libtmux.Pane`, ``pane_config``)
-            Newly created pane, and the section from the tmuxp configuration
-            that was used to create the pane.
+        Yields
+        ------
+        tuple[:class:`libtmux.Pane`, dict[str, Any]]
+            Created or initial pane paired with a shallow-copied, normalized
+            pane mapping whose ``"shell_command"`` entry is a list of command
+            mappings.
+
+        Raises
+        ------
+        TypeError
+            If ``panes``, a pane entry, ``shell_command``, a ``shell_command``
+            list entry, or ``"cmd"`` has an unsupported type.
+        ValueError
+            If a ``shell_command`` mapping omits ``"cmd"``.
         """
         assert isinstance(window, Window)
 

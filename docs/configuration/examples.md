@@ -44,6 +44,54 @@ echo 'for panes'
 
 ````
 
+A single command mapping (`cmd` with options such as `enter` or `sleep_after`)
+also works directly under `shell_command` or `shell_command_before` without
+wrapping it in a one-item list:
+
+````{tab} YAML
+
+```yaml
+session_name: single-command-mapping
+shell_command_before:
+  cmd: pwd
+  sleep_after: 0.2
+windows:
+  - window_name: deploy
+    panes:
+      - shell_command:
+          cmd: ./deploy.sh --dry-run
+          enter: false
+```
+
+````
+
+````{tab} JSON
+
+```json
+{
+  "session_name": "single-command-mapping",
+  "shell_command_before": {
+    "cmd": "pwd",
+    "sleep_after": 0.2
+  },
+  "windows": [
+    {
+      "window_name": "deploy",
+      "panes": [
+        {
+          "shell_command": {
+            "cmd": "./deploy.sh --dry-run",
+            "enter": false
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+````
+
 ## Blank panes
 
 No need to repeat `pwd` or a dummy command. A `null`, `'blank'`,
@@ -65,6 +113,46 @@ Note `''` counts as an empty carriage return.
 ```{literalinclude} ../../examples/blank-panes.json
 :language: json
 
+```
+
+````
+
+Omitting `panes` on a window, leaving `panes:` empty (`null`), or setting
+`panes: []` opens that window with a single blank pane:
+
+````{tab} YAML
+
+```yaml
+session_name: blank-windows
+windows:
+  - window_name: omitted-panes
+  - window_name: null-panes
+    panes:
+  - window_name: empty-pane-list
+    panes: []
+```
+
+````
+
+````{tab} JSON
+
+```json
+{
+  "session_name": "blank-windows",
+  "windows": [
+    {
+      "window_name": "omitted-panes"
+    },
+    {
+      "window_name": "null-panes",
+      "panes": null
+    },
+    {
+      "window_name": "empty-pane-list",
+      "panes": []
+    }
+  ]
+}
 ```
 
 ````
@@ -771,10 +859,11 @@ windows:
 
 :::{note}
 
-tmuxp sessions can be scripted in python. The first way is to use the
-ORM in the {ref}`API`. The second is to pass a {class}`dict` into
-{class}`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder` with a correct schema.
-See: {func}`~tmuxp.workspace.validation.validate_schema`.
+To script tmux sessions in Python, use [libtmux](https://libtmux.git-pull.com/)
+directly (see {doc}`/topics/library-vs-cli`), or pass a workspace {class}`dict`
+to {class}`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder` (see
+{ref}`programmatic-builds` and
+{func}`~tmuxp.workspace.validation.validate_schema`).
 
 :::
 

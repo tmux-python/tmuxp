@@ -193,7 +193,18 @@ def _expand_shell_command_before(
 
 
 def expand_cmd(p: _RawPaneInput) -> _ExpandedPaneDict:
-    """Resolve shell variables and expand shorthands in a pane mapping."""
+    """Resolve shell variables and expand shorthands in a pane mapping.
+
+    Returns a new mapping without mutating ``p``.
+
+    Raises
+    ------
+    TypeError
+        If ``p``, ``shell_command``, a command entry, or ``"cmd"`` has an
+        unsupported type.
+    ValueError
+        If a command mapping omits ``"cmd"``.
+    """
     raw_cmds: object
     base: dict[str, object] = {}
     if isinstance(p, str):
@@ -227,37 +238,35 @@ def expand(
     cwd: pathlib.Path | str | None = None,
     parent: t.Any | None = None,
 ) -> dict[str, t.Any]:
-    """Resolve workspace variables and expand shorthand style / inline properties.
+    """Resolve shell variables, relative paths, and shorthand properties in place.
 
-    This is necessary to keep the code in
-    :class:`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder` clean and
-    also allow for neat, short-hand "sugarified" syntax.
+    Expands ``~`` and ``${VAR}`` across ``session_name``, ``window_name``,
+    ``start_directory``, ``before_script``, ``environment``, ``options``,
+    ``global_options``, ``shell_command_before``, and ``shell_command``, and
+    resolves ``.`` / ``./`` paths against ``cwd`` (or the parent scope's
+    ``start_directory``).
 
-    As a simple example, internally, tmuxp expects that workspace options
-    like ``shell_command`` are a list (array)::
-
-        'shell_command': ['htop']
-
-    tmuxp workspace allow for it to be simply a string::
-
-        'shell_command': 'htop'
-
-    ConfigReader will load JSON/YAML files into python dicts for you.
+    :class:`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder` normalizes
+    window ``panes`` and pane ``shell_command`` shorthands directly without
+    mutating its input or expanding shell variables; call ``expand`` (followed
+    by :func:`trickle`) when loading workspace files that rely on variable
+    expansion, relative path resolution, or ``shell_command_before``,
+    ``start_directory``, and ``suppress_history`` inheritance.
 
     Parameters
     ----------
     workspace_dict : dict
-        the tmuxp workspace for the session
-    cwd : str
-        directory to expand relative paths against. should be the dir of the
-        workspace directory.
-    parent : str
-        (used on recursive entries) start_directory of parent window or session
-        object.
+        Workspace mapping for the session, window, or pane (mutated in place).
+    cwd : pathlib.Path | str | None
+        Base directory for relative paths; defaults to the process working
+        directory.
+    parent : dict | None
+        Parent session or window mapping used during recursive traversal.
 
     Returns
     -------
     dict
+        ``workspace_dict`` with variables, paths, and shorthands expanded.
     """
     logger.debug(
         "expanding workspace config",
