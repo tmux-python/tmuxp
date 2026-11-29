@@ -50,6 +50,31 @@ raised `KeyError(0)` in the IPython parser. CI now checks the CLI, documentation
 extensions, tests and build helpers with ty.
 ([#1120](https://github.com/tmux-python/tmuxp/pull/1120))
 
+### Fixes
+
+#### Shorthand panes and commands in workspaces and builder (#1115, #1012)
+
+Windows setting `panes: []` or leaving `panes:` empty (`null`) in YAML or JSON
+workspace files now open with a single blank pane and inherit
+`shell_command_before` in {ref}`tmuxp load <cli-load>` instead of raising
+{exc}`IndexError` or {exc}`TypeError`, and single-mapping `shell_command` and
+`shell_command_before` entries (`cmd` with `enter`, `sleep_before`, or
+`sleep_after`) load without wrapping in a one-item list.
+{ref}`tmuxp ls <cli-ls>` and {ref}`tmuxp search <cli-search>` likewise inspect
+`panes: null` and command mappings without error.
+
+When calling {class}`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder`
+directly from Python ([#980](https://github.com/tmux-python/tmuxp/issues/980),
+thanks [@TobyKThurston](https://github.com/TobyKThurston)), unexpanded `panes`
+and `shell_command` shorthands — including
+{func}`~tmuxp.workspace.freezer.freeze` and
+{func}`~tmuxp.workspace.freezer.inline` snapshots — build without calling
+{func}`~tmuxp.workspace.loader.expand` first, without mutating the input
+dictionary or re-expanding shell variables. Invalid `panes` or `shell_command`
+types raise `TypeError` and non-empty command mappings missing `"cmd"` raise
+{exc}`ValueError` before creating a tmux session. See
+{ref}`programmatic-builds` and {ref}`migration` for details.
+
 ## tmuxp 1.84.0 (2026-11-28)
 
 tmuxp 1.84.0 updates libtmux to 0.70.0. `tmuxp shell` no longer writes
