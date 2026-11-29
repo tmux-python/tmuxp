@@ -25,10 +25,12 @@ from tmuxp.workspace.options import (
 )
 
 if t.TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Mapping
+
+    from tmuxp.types import StrPath
 
     class _SessionOptions(t.TypedDict, total=False):
-        start_directory: str
+        start_directory: StrPath
         x: int
         y: int
 
@@ -116,6 +118,183 @@ def get_default_rows() -> int:
     return int(
         os.getenv("TMUXP_DEFAULT_ROWS", os.getenv("ROWS", str(ROWS_FALLBACK))),
     )
+
+
+class _RawShellCommandDict(t.TypedDict, total=False):
+    cmd: str
+    enter: bool
+    sleep_before: float
+    sleep_after: float
+
+
+class _ShellCommandConfig(t.TypedDict, total=False):
+    cmd: t.Required[str]
+    enter: bool
+    sleep_before: float
+    sleep_after: float
+
+
+_RawShellCommandEntry: t.TypeAlias = str | _RawShellCommandDict | None
+_RawShellCommands: t.TypeAlias = (
+    str | _RawShellCommandDict | list[_RawShellCommandEntry] | None
+)
+
+
+class _PaneOptionsConfig(t.TypedDict, total=False):
+    start_directory: StrPath
+    shell: str
+    environment: dict[str, str]
+    suppress_history: bool
+    enter: bool
+    sleep_before: float
+    sleep_after: float
+    focus: bool | str
+
+
+class _RawPaneConfigDict(_PaneOptionsConfig, total=False):
+    shell_command: _RawShellCommands
+
+
+class _MixedPaneCommandDict(_PaneOptionsConfig):
+    cmd: t.Required[str]
+
+
+class _NormalizedPaneConfig(_PaneOptionsConfig):
+    shell_command: list[_ShellCommandConfig]
+
+
+_RawPaneConfig: t.TypeAlias = (
+    str
+    | list[_RawShellCommandEntry]
+    | _RawShellCommandDict
+    | _MixedPaneCommandDict
+    | _RawPaneConfigDict
+    | None
+)
+
+_COMMAND_KEYS = frozenset({"cmd", "enter", "sleep_before", "sleep_after"})
+
+
+def _normalize_shell_command_dict(
+    entry: Mapping[str, object],
+) -> _ShellCommandConfig:
+    """Validate and shallow-copy a single ``shell_command`` mapping."""
+    if "cmd" not in entry:
+        msg = "shell_command dict entries must include a 'cmd' key"
+        raise ValueError(msg)
+    raw_cmd = entry["cmd"]
+    if not isinstance(raw_cmd, str):
+        msg = f"shell_command 'cmd' must be str, got {type(raw_cmd).__name__}"
+        raise TypeError(msg)
+    command: _ShellCommandConfig = {"cmd": raw_cmd}
+    if "enter" in entry and isinstance(entry["enter"], bool):
+        command["enter"] = entry["enter"]
+    if (
+        "sleep_before" in entry
+        and not isinstance(entry["sleep_before"], bool)
+        and isinstance(entry["sleep_before"], (int, float))
+    ):
+        command["sleep_before"] = entry["sleep_before"]
+    if (
+        "sleep_after" in entry
+        and not isinstance(entry["sleep_after"], bool)
+        and isinstance(entry["sleep_after"], (int, float))
+    ):
+        command["sleep_after"] = entry["sleep_after"]
+    return command
+
+
+def _normalize_shell_commands(
+    raw_cmds: object,
+) -> list[_ShellCommandConfig]:
+    """Normalize ``shell_command`` shorthand forms into command mappings.
+
+    Returns a new list without mutating ``raw_cmds`` or expanding shell
+    variables. Raises :exc:`ValueError` when a command mapping omits ``"cmd"``,
+    and :exc:`TypeError` when ``raw_cmds``, a list entry, or ``"cmd"`` has an
+    unsupported type.
+    """
+    if raw_cmds is None:
+        return []
+    if isinstance(raw_cmds, str):
+        if raw_cmds in ("blank", "pane"):
+            return []
+        return [{"cmd": raw_cmds}]
+    if isinstance(raw_cmds, dict):
+        return [_normalize_shell_command_dict(raw_cmds)] if raw_cmds else []
+    if isinstance(raw_cmds, list):
+        if len(raw_cmds) == 1 and (
+            raw_cmds[0] is None or raw_cmds[0] in ("blank", "pane")
+        ):
+            return []
+        commands: list[_ShellCommandConfig] = []
+        for item in raw_cmds:
+            if isinstance(item, str):
+                commands.append({"cmd": item})
+            elif isinstance(item, dict):
+                commands.append(_normalize_shell_command_dict(item))
+            else:
+                msg = (
+                    "shell_command entries must be str or dict, "
+                    f"got {type(item).__name__}"
+                )
+                raise TypeError(msg)
+        return commands
+    msg = (
+        f"shell_command must be str, list, dict, or None, got {type(raw_cmds).__name__}"
+    )
+    raise TypeError(msg)
+
+
+def _normalize_pane_config(raw_pane: _RawPaneConfig) -> _NormalizedPaneConfig:
+    """Normalize a single pane entry into a pane configuration mapping.
+
+    Returns a new mapping without mutating ``raw_pane`` or expanding shell
+    variables. Raises :exc:`TypeError` or :exc:`ValueError` when ``raw_pane``
+    or its ``shell_command`` entry is invalid.
+    """
+    if raw_pane is None:
+        return {"shell_command": []}
+    if isinstance(raw_pane, str):
+        if raw_pane in ("blank", "pane"):
+            return {"shell_command": []}
+        return {"shell_command": [{"cmd": raw_pane}]}
+    if isinstance(raw_pane, list):
+        return {"shell_command": _normalize_shell_commands(raw_pane)}
+    if isinstance(raw_pane, dict):
+        if "cmd" in raw_pane and "shell_command" not in raw_pane:
+            pane_part = {k: v for k, v in raw_pane.items() if k not in _COMMAND_KEYS}
+            return {
+                **pane_part,
+                "shell_command": [_normalize_shell_command_dict(raw_pane)],
+            }
+        pane_part = {k: v for k, v in raw_pane.items() if k != "shell_command"}
+        commands = _normalize_shell_commands(raw_pane.get("shell_command", []))
+        return {**pane_part, "shell_command": commands}
+    msg = (
+        "pane configuration must be str, list, dict, or None, "
+        f"got {type(raw_pane).__name__}"
+    )
+    raise TypeError(msg)
+
+
+def _normalize_window_panes(
+    raw_panes: list[_RawPaneConfig] | None,
+) -> list[_NormalizedPaneConfig]:
+    """Normalize a window's ``panes`` entry into pane configuration mappings.
+
+    Treats an absent or empty ``panes`` list as a single blank pane without
+    mutating ``raw_panes``. Raises :exc:`TypeError` or :exc:`ValueError` when
+    ``raw_panes`` or any pane entry is invalid.
+    """
+    if raw_panes is None:
+        return [{"shell_command": []}]
+    if not isinstance(raw_panes, list):
+        msg = f"panes must be list or None, got {type(raw_panes).__name__}"
+        raise TypeError(msg)
+    if not raw_panes:
+        return [{"shell_command": []}]
+    return [_normalize_pane_config(raw_pane) for raw_pane in raw_panes]
 
 
 class ClassicWorkspaceBuilder:
@@ -331,6 +510,7 @@ class ClassicWorkspaceBuilder:
     on_build_event: t.Callable[[dict[str, t.Any]], None] | None
     _builder_options: WorkspaceBuilderOptions
     _pane_readiness_wait: bool
+    _normalized_panes_by_window: dict[int, list[_NormalizedPaneConfig]]
 
     def __init__(
         self,
@@ -401,6 +581,8 @@ class ClassicWorkspaceBuilder:
         # Safe default for direct iter_create_panes() use that bypasses build();
         # build() replaces this with the policy-resolved value.
         self._pane_readiness_wait = True
+        self._normalized_panes_by_window = {}
+        self._session = None
 
         if self.server is not None and self.session_exists(
             session_name=self.session_config["session_name"],
@@ -451,15 +633,27 @@ class ClassicWorkspaceBuilder:
         append : bool
             append windows in current active session
         """
+        if not session and not self.server:
+            msg = (
+                "ClassicWorkspaceBuilder.build requires server to be passed "
+                "on initialization, or pass in session object to here."
+            )
+            raise exc.TmuxpException(
+                msg,
+            )
+
+        normalized_panes_by_window: dict[int, list[_NormalizedPaneConfig]] = {}
+        session_pane_total = 0
+        for window_config in self.session_config["windows"]:
+            win_id = id(window_config)
+            panes = normalized_panes_by_window.get(win_id)
+            if panes is None:
+                panes = _normalize_window_panes(window_config.get("panes"))
+                normalized_panes_by_window[win_id] = panes
+            session_pane_total += len(panes)
+
         if not session:
-            if not self.server:
-                msg = (
-                    "ClassicWorkspaceBuilder.build requires server to be passed "
-                    "on initialization, or pass in session object to here."
-                )
-                raise exc.TmuxpException(
-                    msg,
-                )
+            assert self.server is not None
             new_session_kwargs: _SessionOptions = {}
             if "start_directory" in self.session_config:
                 new_session_kwargs["start_directory"] = self.session_config[
@@ -495,9 +689,7 @@ class ClassicWorkspaceBuilder:
                     "event": "session_created",
                     "name": session.name,
                     "window_total": len(self.session_config["windows"]),
-                    "session_pane_total": sum(
-                        len(w.get("panes", [])) for w in self.session_config["windows"]
-                    ),
+                    "session_pane_total": session_pane_total,
                 }
             )
         _log = TmuxpLoggerAdapter(
@@ -588,32 +780,36 @@ class ClassicWorkspaceBuilder:
             },
         )
 
-        for window, window_config in self.iter_create_windows(session, append):
-            assert isinstance(window, Window)
+        self._normalized_panes_by_window = normalized_panes_by_window
+        try:
+            for window, window_config in self.iter_create_windows(session, append):
+                assert isinstance(window, Window)
 
-            for plugin in self.plugins:
-                plugin.on_window_create(window)
+                for plugin in self.plugins:
+                    plugin.on_window_create(window)
 
-            focus_pane = None
-            for pane, pane_config in self.iter_create_panes(window, window_config):
-                assert isinstance(pane, Pane)
+                focus_pane = None
+                for pane, pane_config in self.iter_create_panes(window, window_config):
+                    assert isinstance(pane, Pane)
 
-                if pane_config.get("focus"):
-                    focus_pane = pane
+                    if pane_config.get("focus"):
+                        focus_pane = pane
 
-            if window_config.get("focus"):
-                focus = window
+                if window_config.get("focus"):
+                    focus = window
 
-            self.config_after_window(window, window_config)
+                self.config_after_window(window, window_config)
 
-            for plugin in self.plugins:
-                plugin.after_window_finished(window)
+                for plugin in self.plugins:
+                    plugin.after_window_finished(window)
 
-            if focus_pane:
-                focus_pane.select()
+                if focus_pane:
+                    focus_pane.select()
 
-            if self.on_build_event:
-                self.on_build_event({"event": "window_done"})
+                if self.on_build_event:
+                    self.on_build_event({"event": "window_done"})
+        finally:
+            self._normalized_panes_by_window = {}
 
         if focus:
             focus.select()
@@ -653,6 +849,9 @@ class ClassicWorkspaceBuilder:
             self.session_config["windows"],
             start=1,
         ):
+            panes = self._normalized_panes_by_window.get(id(window_config))
+            if panes is None:
+                panes = _normalize_window_panes(window_config.get("panes"))
             window_name = window_config.get("window_name", None)
 
             if self.on_progress:
@@ -662,7 +861,7 @@ class ClassicWorkspaceBuilder:
                     {
                         "event": "window_started",
                         "name": window_name or str(window_iterator),
-                        "pane_total": len(window_config["panes"]),
+                        "pane_total": len(panes),
                     }
                 )
 
@@ -680,18 +879,14 @@ class ClassicWorkspaceBuilder:
             start_directory = window_config.get("start_directory", None)
 
             # If the first pane specifies a start_directory, use that instead.
-            panes = window_config["panes"]
-            if panes and "start_directory" in panes[0]:
+            if "start_directory" in panes[0]:
                 start_directory = panes[0]["start_directory"]
 
             window_shell = window_config.get("window_shell", None)
 
             # If the first pane specifies a shell, use that instead.
-            try:
-                if window_config["panes"][0]["shell"] != "":
-                    window_shell = window_config["panes"][0]["shell"]
-            except (KeyError, IndexError):
-                pass
+            if "shell" in panes[0] and panes[0]["shell"] != "":
+                window_shell = panes[0]["shell"]
 
             environment = panes[0].get("environment", window_config.get("environment"))
 
@@ -756,9 +951,12 @@ class ClassicWorkspaceBuilder:
         assert pane_base_index is not None
 
         pane = None
+        panes = self._normalized_panes_by_window.get(id(window_config))
+        if panes is None:
+            panes = _normalize_window_panes(window_config.get("panes"))
 
         for pane_index, pane_config in enumerate(
-            window_config["panes"],
+            panes,
             start=pane_base_index,
         ):
             if self.on_progress:
@@ -768,34 +966,23 @@ class ClassicWorkspaceBuilder:
                     {
                         "event": "pane_creating",
                         "pane_num": pane_index - int(pane_base_index) + 1,
-                        "pane_total": len(window_config["panes"]),
+                        "pane_total": len(panes),
                     }
                 )
 
             if pane_index == int(pane_base_index):
                 pane = window.active_pane
             else:
-
-                def get_pane_start_directory(
-                    pane_config: dict[str, str],
-                    window_config: dict[str, str],
-                ) -> str | None:
-                    if "start_directory" in pane_config:
-                        return pane_config["start_directory"]
-                    if "start_directory" in window_config:
-                        return window_config["start_directory"]
-                    return None
-
-                def get_pane_shell(
-                    pane_config: dict[str, str],
-                    window_config: dict[str, str],
-                ) -> str | None:
-                    if "shell" in pane_config:
-                        return pane_config["shell"]
-                    if "window_shell" in window_config:
-                        return window_config["window_shell"]
-                    return None
-
+                pane_start_directory = (
+                    pane_config["start_directory"]
+                    if "start_directory" in pane_config
+                    else window_config.get("start_directory")
+                )
+                split_shell = (
+                    pane_config["shell"]
+                    if "shell" in pane_config
+                    else window_config.get("window_shell")
+                )
                 environment = pane_config.get(
                     "environment",
                     window_config.get("environment"),
@@ -805,14 +992,8 @@ class ClassicWorkspaceBuilder:
 
                 pane = pane.split(
                     attach=True,
-                    start_directory=get_pane_start_directory(
-                        pane_config=pane_config,
-                        window_config=window_config,
-                    ),
-                    shell=get_pane_shell(
-                        pane_config=pane_config,
-                        window_config=window_config,
-                    ),
+                    start_directory=pane_start_directory,
+                    shell=split_shell,
                     environment=environment,
                 )
 
@@ -851,15 +1032,6 @@ class ClassicWorkspaceBuilder:
             sleep_before = pane_config.get("sleep_before", None)
             sleep_after = pane_config.get("sleep_after", None)
             for cmd in pane_config["shell_command"]:
-                if isinstance(cmd, str):
-                    cmd = {"cmd": cmd}
-                elif not isinstance(cmd, dict):
-                    msg = (
-                        "shell_command entries must be str or dict, "
-                        f"got {type(cmd).__name__}"
-                    )
-                    raise TypeError(msg)
-
                 enter = cmd.get("enter", enter)
                 sleep_before = cmd.get("sleep_before", sleep_before)
                 sleep_after = cmd.get("sleep_after", sleep_after)
