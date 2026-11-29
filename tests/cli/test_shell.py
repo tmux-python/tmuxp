@@ -471,3 +471,34 @@ def test_shell_interactive(
 
     result = capsys.readouterr()
     assert message.format(**template_ctx) in result.err
+
+
+def test_shell_command_does_not_leak_list_sessions_output(
+    server: Server,
+    session: Session,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """Verify ``tmuxp shell -c`` writes only the command's output."""
+    assert server.socket_name is not None
+    assert session.name is not None
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("TMUX_PANE", raising=False)
+    monkeypatch.delenv("TMUX", raising=False)
+    monkeypatch.chdir(tmp_path)
+    capfd.readouterr()
+
+    cli.cli(
+        [
+            "shell",
+            f"-L{server.socket_name}",
+            session.name,
+            "-c",
+            "print('only-this')",
+        ]
+    )
+
+    captured = capfd.readouterr()
+    assert captured.out == "only-this\n"
+    assert captured.err == ""

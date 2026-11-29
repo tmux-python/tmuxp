@@ -44,6 +44,23 @@ $ tmuxp@next load yoursession
 _Notes on the upcoming release will go here._
 <!-- END PLACEHOLDER - ADD NEW CHANGELOG ENTRIES BELOW THIS LINE -->
 
+### Dependencies
+
+#### Minimum `libtmux~=0.70.0` (was `~=0.69.0`) (#1114)
+
+See the
+[libtmux 0.70.0 release notes](https://libtmux.git-pull.com/history/#libtmux-0-70-0-2026-11-28).
+
+### Fixes
+
+#### `tmuxp shell` suppresses `list-sessions` output and CLI startup catches unusable `tmux` binaries
+
+`tmuxp shell` no longer writes `tmux list-sessions` lines to standard output
+before running `-c` or opening an interactive Python console, and `tmuxp`
+prints its `"tmux not found."` message instead of an `OSError` traceback when a
+`tmux` file on `PATH` is non-executable or malformed. Both fixes come from
+libtmux 0.70.0.
+
 ## tmuxp 1.83.0 (2026-11-28)
 
 tmuxp 1.83.0 updates libtmux to 0.69.0. `tmuxp freeze` now writes window `@`
@@ -101,10 +118,7 @@ is the latest 3.7 patch release).
 
 #### Minimum `libtmux~=0.69.0` (was `~=0.68.0`) (#1113)
 
-Picks up libtmux 0.69.0. `with Server()` leaves a running tmux server alive on
-exit unless `Server(..., kill_on_exit=True)` is set, `@` user options stay
-strings in `show_option()` and `show_options()`, and empty tmux format fields
-hydrate as `""` instead of `None` while unset fields stay `None`. See the
+See the
 [libtmux 0.69.0 release notes](https://libtmux.git-pull.com/history/#libtmux-0-69-0-2026-11-27).
 
 ### Development
@@ -184,12 +198,7 @@ This comes from libtmux 0.68.0.
 
 #### Minimum `libtmux~=0.68.0` (was `~=0.67.1`) (#1112)
 
-Picks up libtmux 0.68.0. Closed panes, windows and sessions raise
-`TmuxObjectDoesNotExist` (including from `Pane.capture_pane()` and
-`Pane.send_keys()`), `Server.run_shell()` raises `VersionTooLow` on tmux 3.3a
-and 3.4 instead of returning `[]`, `Session.new_window(select_existing=True)`
-reuses a window by index or target on every tmux, and `expand_formats` is the
-one parameter name for tmux's `-F`. See the
+See the
 [libtmux 0.68.0 release notes](https://libtmux.git-pull.com/history/#libtmux-0-68-0-2026-11-24).
 
 ## tmuxp 1.81.0 (2026-11-22)
@@ -211,32 +220,24 @@ so `#S` became the session name. This comes from libtmux 0.67.0.
 
 #### Minimum `libtmux~=0.67.1` (was `~=0.66.0`) (#1111)
 
-Picks up libtmux 0.67.0 and 0.67.1. Names, titles, start directories and
-buffer paths passed to libtmux are kept as typed, `libtmux.Format` asks tmux
-to expand one value, and `new_session(kill_session=True)` kills only the
-exactly named session. 0.67.1 makes `new_window(select_existing=True)` find a
-window by its literal name on every tmux. See the
-[libtmux 0.67.0](https://libtmux.git-pull.com/history.html#libtmux-0-67-0-2026-11-22)
+See the
+[libtmux 0.67.0](https://libtmux.git-pull.com/history/#libtmux-0-67-0-2026-11-22)
 and
-[0.67.1](https://github.com/tmux-python/libtmux/releases/tag/v0.67.1)
+[0.67.1](https://libtmux.git-pull.com/history/#libtmux-0-67-1-2026-11-22)
 release notes.
 
 ## tmuxp 1.80.0 (2026-11-22)
 
-tmuxp 1.80.0 updates libtmux to 0.66.0. It has no breaking changes of its own:
-libtmux 0.66.0's two breaking changes are in APIs tmuxp does not call. A socket
-path too long for tmux, passed to `tmuxp load -S` or `tmuxp freeze -S`, now ends
-in a `SocketPathTooLong` error that says how far over the limit it is.
+tmuxp 1.80.0 updates libtmux to 0.66.0. A socket path too long for tmux, passed
+to `tmuxp load -S` or `tmuxp freeze -S`, now ends in a `SocketPathTooLong` error
+that says how far over the limit it is.
 
 ### Dependencies
 
 #### Minimum `libtmux~=0.66.0` (was `~=0.65.0`) (#1110)
 
-Picks up libtmux 0.66.0. Files `save_buffer()` creates are readable by their
-owner only, `send_keys(hex_keys=True)` no longer adds Enter, and a socket path
-too long for tmux raises `SocketPathTooLong`, including one passed to
-`tmuxp load -S` or `tmuxp freeze -S`. See the
-[libtmux 0.66.0 release notes](https://libtmux.git-pull.com/history.html#libtmux-0-66-0-2026-11-22).
+See the
+[libtmux 0.66.0 release notes](https://libtmux.git-pull.com/history/#libtmux-0-66-0-2026-11-22).
 
 ## tmuxp 1.79.0 (2026-11-22)
 
@@ -256,9 +257,8 @@ tmux 3.2a is no longer supported, through the libtmux 0.65.0 update; tmuxp
 
 #### Minimum `libtmux~=0.65.0` (was `~=0.64.0`) (#1109)
 
-Picks up libtmux 0.65.0, which publishes a capability matrix of the tmux
-features it gates by release and requires tmux 3.3a. See the
-[libtmux 0.65.0 release notes](https://libtmux.git-pull.com/history.html#libtmux-0-65-0-2026-11-22).
+See the
+[libtmux 0.65.0 release notes](https://libtmux.git-pull.com/history/#libtmux-0-65-0-2026-11-22).
 
 ### Fixes
 
@@ -276,10 +276,10 @@ breaking changes.
 
 #### Minimum `libtmux~=0.64.0` (was `~=0.63.0`) (#1106)
 
-Picks up libtmux 0.64.0, a fixes-only release. Commands act on the session,
-window or pane they were called on, values that start with `-` or end in `;`
-reach tmux as data, and a newline in a pane's path no longer breaks listings.
-See the [libtmux 0.64.0 release notes](https://libtmux.git-pull.com/history.html#libtmux-0-64-0-2026-11-21).
+Values in workspace names, options, environment variables, and `shell_command`
+entries that start with `-` or end in `;` now reach tmux as data, and a newline
+in a pane's path no longer breaks listings. See the
+[libtmux 0.64.0 release notes](https://libtmux.git-pull.com/history/#libtmux-0-64-0-2026-11-21).
 
 ## tmuxp 1.77.0 (2026-11-21)
 
@@ -296,11 +296,8 @@ end of life in October 2026.
 
 #### Minimum `libtmux~=0.63.0` (was `~=0.62.0`) (#1105)
 
-Picks up libtmux 0.63.0. {meth}`~libtmux.Pane.break_pane` now returns the
-destination window when it moves a window's only pane, and
-{meth}`~libtmux.hooks.HooksMixin.show_hook` reads the hooks tmux 3.8 added.
-libtmux 0.63.0 requires Python 3.11 or later, the floor tmuxp already has. See
-the [libtmux 0.63.0 release notes](https://libtmux.git-pull.com/history.html#libtmux-0-63-0-2026-11-21).
+See the
+[libtmux 0.63.0 release notes](https://libtmux.git-pull.com/history/#libtmux-0-63-0-2026-11-21).
 
 ### Documentation
 
