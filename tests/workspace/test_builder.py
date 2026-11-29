@@ -127,18 +127,12 @@ def test_focus_pane_index(session: Session) -> None:
         nonlocal p
         p = w.active_pane
         assert p is not None
-        pane_path_actual = p.pane_current_path
-        return (
-            pane_path_actual is not None and pane_path in pane_path_actual
-        ) or pane_path_actual == pane_path
+        return p.pane_current_path == pane_path
 
     assert retry_until(f_check)
 
     assert p is not None
-    pane_path_actual = p.pane_current_path
-    assert (
-        pane_path_actual is not None and pane_path in pane_path_actual
-    ) or pane_path_actual == pane_path
+    assert p.pane_current_path == pane_path
 
     proc = session.cmd("show-option", "-gv", "base-index")
     base_index = int(proc.stdout[0])
@@ -153,10 +147,7 @@ def test_focus_pane_index(session: Session) -> None:
         nonlocal p
         p = window3.active_pane
         assert p is not None
-        pane_path_actual = p.pane_current_path
-        return (
-            pane_path_actual is not None and pane_path in pane_path_actual
-        ) or pane_path_actual == pane_path
+        return p.pane_current_path == pane_path
 
     assert retry_until(f_check_again)
 
@@ -676,10 +667,7 @@ def test_pane_order(session: Session) -> None:
 
             def f(pane_path: str, p: Pane) -> bool:
                 p.refresh()
-                pane_path_actual = p.pane_current_path
-                return (
-                    pane_path_actual is not None and pane_path in pane_path_actual
-                ) or pane_path_actual == pane_path
+                return p.pane_current_path == pane_path
 
             f_ = functools.partial(f, pane_path=pane_path, p=p)
 
@@ -1944,26 +1932,27 @@ def test_issue_980_shell_command_string_entries_do_not_crash(
     server: Server,
     tmp_path: pathlib.Path,
 ) -> None:
-    """Regression test for #980: shell_command entries may be strings, not dicts."""
-    yaml = textwrap.dedent(
+    """WorkspaceBuilder builds unexpanded string entries in shell_command lists."""
+    yaml_text = textwrap.dedent(
         """
         session_name: issue_980
         windows:
-          - window_name: zsh
+          - window_name: shell_list
             panes:
               - shell_command:
-                  - zsh
+                  - printf '__ISSUE_980__\\n'
         """
     ).lstrip()
 
-    f = tmp_path / "issue_980.yaml"
-    f.write_text(yaml, encoding="utf-8")
+    workspace_file = tmp_path / "issue_980.yaml"
+    workspace_file.write_text(yaml_text, encoding="utf-8")
 
-    workspace = ConfigReader._from_file(f)
-    workspace = loader.expand(workspace)
-    workspace = loader.trickle(workspace)
-
+    workspace = ConfigReader._from_file(workspace_file)
     builder = WorkspaceBuilder(session_config=workspace, server=server)
-
-    builder.build()  # should not crash
-    assert builder.session.name == "issue_980"
+    builder.build()
+    try:
+        assert builder.session.name == "issue_980"
+        pane = builder.session.windows[0].panes[0]
+        assert retry_until(lambda: "__ISSUE_980__" in "\n".join(pane.capture_pane()))
+    finally:
+        builder.session.kill()
