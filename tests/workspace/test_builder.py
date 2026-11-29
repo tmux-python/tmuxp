@@ -2207,9 +2207,18 @@ def test_cli_load_workspace_with_empty_panes_list(
     workspace_file = tmp_path / "empty_panes.yaml"
     workspace_file.write_text(
         "session_name: empty_panes_cli\n"
+        "shell_command_before:\n"
+        "  cmd: printf '__BEFORE__\\n'\n"
         "windows:\n"
-        "  - window_name: scratch\n"
-        "    panes: []\n",
+        "  - window_name: empty_list\n"
+        "    panes: []\n"
+        "  - window_name: bare_null\n"
+        "    panes:\n"
+        "  - window_name: single_cmd_dict\n"
+        "    panes:\n"
+        "      - shell_command:\n"
+        "          cmd: printf '__SINGLE_DICT__\\n'\n"
+        "          enter: true\n",
         encoding="utf-8",
     )
 
@@ -2221,8 +2230,23 @@ def test_cli_load_workspace_with_empty_panes_list(
     assert loaded_session is not None
     try:
         assert loaded_session.name == "empty_panes_cli"
-        assert [w.name for w in loaded_session.windows] == ["scratch"]
-        assert len(loaded_session.windows[0].panes) == 1
+        assert [w.name for w in loaded_session.windows] == [
+            "empty_list",
+            "bare_null",
+            "single_cmd_dict",
+        ]
+
+        def _has_marker(target: Pane, marker: str) -> bool:
+            return marker in "\n".join(target.capture_pane())
+
+        for idx in (0, 1, 2):
+            assert len(loaded_session.windows[idx].panes) == 1
+            pane = loaded_session.windows[idx].panes[0]
+            assert retry_until(functools.partial(_has_marker, pane, "__BEFORE__"))
+        dict_pane = loaded_session.windows[2].panes[0]
+        assert retry_until(
+            functools.partial(_has_marker, dict_pane, "__SINGLE_DICT__"),
+        )
     finally:
         loaded_session.kill()
 

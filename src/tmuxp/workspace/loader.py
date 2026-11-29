@@ -8,13 +8,7 @@ import pathlib
 import typing as t
 
 if t.TYPE_CHECKING:
-
-    class _ShellCommand(t.TypedDict):
-        cmd: str
-        enter: t.NotRequired[bool]
-        sleep_before: t.NotRequired[float]
-        sleep_after: t.NotRequired[float]
-
+    from collections.abc import Mapping
 
 logger = logging.getLogger(__name__)
 
@@ -37,38 +31,195 @@ def expandshell(value: str) -> str:
     return os.path.expandvars(os.path.expanduser(value))  # NOQA: PTH111
 
 
-def _expand_shell_commands(
-    raw: str | list[str | _ShellCommand | None] | None,
-) -> list[str | _ShellCommand | None]:
-    """Expand string shorthands and update existing command dictionaries in place."""
-    if raw is None:
-        return []
-    commands: list[str | _ShellCommand | None] = [raw] if isinstance(raw, str) else raw
-    if not commands or (len(commands) == 1 and commands[0] in (None, "blank", "pane")):
-        return []
-    for index, command in enumerate(commands):
-        if isinstance(command, str):
-            commands[index] = {"cmd": expandshell(command)}
-        elif command is None:
-            msg = "A null shell command must appear on its own"
-            raise TypeError(msg)
+class _RawCommandDict(t.TypedDict, total=False):
+    cmd: str
+    enter: bool
+    sleep_before: float
+    sleep_after: float
+
+
+class _CommandDict(t.TypedDict, total=False):
+    cmd: t.Required[str]
+    enter: bool
+    sleep_before: float
+    sleep_after: float
+
+
+_RawCommandEntry: t.TypeAlias = str | _RawCommandDict | None
+_RawCommands: t.TypeAlias = str | _RawCommandDict | list[_RawCommandEntry] | None
+
+
+class _PaneInputDict(t.TypedDict, total=False):
+    shell_command: _RawCommands
+    shell_command_before: _RawCommands
+    start_directory: str
+    shell: str
+    environment: dict[str, str]
+    suppress_history: bool
+    enter: bool
+    sleep_before: float
+    sleep_after: float
+    focus: bool | str
+
+
+class _ExpandedPaneDict(t.TypedDict, total=False):
+    shell_command: t.Required[list[_CommandDict]]
+    shell_command_before: _ExpandedPaneDict
+    start_directory: str
+    shell: str
+    environment: dict[str, str]
+    suppress_history: bool
+    enter: bool
+    sleep_before: float
+    sleep_after: float
+    focus: bool | str
+
+
+class _MixedPaneInputDict(_PaneInputDict):
+    cmd: t.Required[str]
+
+
+_RawPaneInput: t.TypeAlias = (
+    str
+    | list[_RawCommandEntry]
+    | _RawCommandDict
+    | _MixedPaneInputDict
+    | _PaneInputDict
+    | None
+)
+
+_COMMAND_KEYS = frozenset({"cmd", "enter", "sleep_before", "sleep_after"})
+
+
+def _normalize_expanded_cmd_dict(entry: Mapping[str, object]) -> _CommandDict:
+    """Validate, shallow-copy, and shell-expand a single command mapping."""
+    if "cmd" not in entry:
+        msg = "shell_command dict entries must include a 'cmd' key"
+        raise ValueError(msg)
+    raw_cmd = entry["cmd"]
+    if not isinstance(raw_cmd, str):
+        msg = f"shell_command 'cmd' must be str, got {type(raw_cmd).__name__}"
+        raise TypeError(msg)
+    command: _CommandDict = {"cmd": expandshell(raw_cmd)}
+    if "enter" in entry and isinstance(entry["enter"], bool):
+        command["enter"] = entry["enter"]
+    if (
+        "sleep_before" in entry
+        and not isinstance(entry["sleep_before"], bool)
+        and isinstance(entry["sleep_before"], (int, float))
+    ):
+        command["sleep_before"] = entry["sleep_before"]
+    if (
+        "sleep_after" in entry
+        and not isinstance(entry["sleep_after"], bool)
+        and isinstance(entry["sleep_after"], (int, float))
+    ):
+        command["sleep_after"] = entry["sleep_after"]
+    return command
+
+
+def _expand_commands(
+    raw_cmds: object,
+    *,
+    field_name: str = "shell_command",
+) -> list[_CommandDict]:
+    """Normalize and shell-expand ``shell_command`` or ``shell_command_before``."""
+    cmd_items: list[object]
+    if isinstance(raw_cmds, str):
+        cmd_items = [] if raw_cmds in ("blank", "pane") else [raw_cmds]
+    elif isinstance(raw_cmds, dict):
+        cmd_items = [raw_cmds] if raw_cmds else []
+    elif raw_cmds is None:
+        cmd_items = []
+    elif isinstance(raw_cmds, list):
+        if len(raw_cmds) == 1 and (
+            raw_cmds[0] is None or raw_cmds[0] in ("blank", "pane")
+        ):
+            cmd_items = []
         else:
-            command["cmd"] = expandshell(command["cmd"])
-    return commands
+            cmd_items = raw_cmds
+    else:
+        msg = (
+            f"{field_name} must be str, list, dict, or None, "
+            f"got {type(raw_cmds).__name__}"
+        )
+        raise TypeError(msg)
+
+    normalized_cmds: list[_CommandDict] = []
+    for cmd in cmd_items:
+        if isinstance(cmd, str):
+            normalized_cmds.append({"cmd": expandshell(cmd)})
+        elif isinstance(cmd, dict):
+            normalized_cmds.append(_normalize_expanded_cmd_dict(cmd))
+        else:
+            msg = f"{field_name} entries must be str or dict, got {type(cmd).__name__}"
+            raise TypeError(msg)
+    return normalized_cmds
 
 
-def expand_cmd(
-    p: dict[str, t.Any] | str | list[str | _ShellCommand | None] | None,
-) -> dict[str, t.Any]:
-    """Resolve shell variables and expand shorthands in a tmuxp config mapping."""
-    if isinstance(p, dict):
-        if not p:
+def _expand_shell_command_before(
+    raw_before: object,
+) -> _ExpandedPaneDict:
+    """Normalize and shell-expand a ``shell_command_before`` value."""
+    if raw_before is None:
+        return {"shell_command": []}
+    if isinstance(raw_before, dict):
+        if not raw_before:
             return {"shell_command": []}
-        p["shell_command"] = _expand_shell_commands(p.get("shell_command"))
-        return p
-    if isinstance(p, (str, list)):
-        return {"shell_command": _expand_shell_commands(p)}
-    return {"shell_command": []}
+        if "shell_command" in raw_before:
+            return {
+                "shell_command": _expand_commands(
+                    raw_before["shell_command"],
+                    field_name="shell_command_before",
+                ),
+            }
+        return {
+            "shell_command": [
+                _normalize_expanded_cmd_dict(raw_before),
+            ],
+        }
+    if isinstance(raw_before, (str, list)):
+        return {
+            "shell_command": _expand_commands(
+                raw_before,
+                field_name="shell_command_before",
+            ),
+        }
+    msg = (
+        "shell_command_before must be str, list, dict, or None, "
+        f"got {type(raw_before).__name__}"
+    )
+    raise TypeError(msg)
+
+
+def expand_cmd(p: _RawPaneInput) -> _ExpandedPaneDict:
+    """Resolve shell variables and expand shorthands in a pane mapping."""
+    raw_cmds: object
+    base: dict[str, object] = {}
+    if isinstance(p, str):
+        raw_cmds = [p]
+    elif isinstance(p, list):
+        raw_cmds = p
+    elif p is None:
+        raw_cmds = []
+    elif isinstance(p, dict):
+        if not p:
+            raw_cmds = []
+        elif "cmd" in p and "shell_command" not in p:
+            base = {k: v for k, v in p.items() if k not in _COMMAND_KEYS}
+            raw_cmds = [p]
+        else:
+            base = {k: v for k, v in p.items() if k != "shell_command"}
+            raw_cmds = p.get("shell_command", [])
+    else:
+        msg = (
+            "pane configuration must be str, list, dict, or None, "
+            f"got {type(p).__name__}"
+        )
+        raise TypeError(msg)
+
+    normalized_cmds = _expand_commands(raw_cmds)
+    return {**base, "shell_command": normalized_cmds}
 
 
 def expand(
@@ -180,7 +331,9 @@ def expand(
     if "shell_command_before" in workspace_dict:
         shell_command_before = workspace_dict["shell_command_before"]
 
-        workspace_dict["shell_command_before"] = expand_cmd(shell_command_before)
+        workspace_dict["shell_command_before"] = _expand_shell_command_before(
+            shell_command_before,
+        )
 
     # recurse into window and pane workspace items
     if "windows" in workspace_dict:
@@ -189,12 +342,18 @@ def expand(
             for window in workspace_dict["windows"]
         ]
     elif "panes" in workspace_dict:
-        pane_dicts = workspace_dict["panes"]
-        for pane_idx, pane_dict in enumerate(pane_dicts):
-            pane_dicts[pane_idx] = {}
-            pane_dicts[pane_idx].update(expand_cmd(pane_dict))
+        raw_panes = workspace_dict["panes"]
+        pane_items: list[_RawPaneInput]
+        if raw_panes is None or raw_panes == []:
+            pane_items = [None]
+        elif isinstance(raw_panes, list):
+            pane_items = raw_panes
+        else:
+            msg = f"panes must be list or None, got {type(raw_panes).__name__}"
+            raise TypeError(msg)
         workspace_dict["panes"] = [
-            expand(pane, parent=workspace_dict) for pane in pane_dicts
+            expand(dict(expand_cmd(pane_dict)), parent=workspace_dict)
+            for pane_dict in pane_items
         ]
 
     return workspace_dict
@@ -249,9 +408,7 @@ def trickle(workspace_dict: dict[str, t.Any]) -> dict[str, t.Any]:
         if suppress_history is not None and "suppress_history" not in window_dict:
             window_dict["suppress_history"] = suppress_history
 
-        # If panes were NOT specified for a window, assume that a single pane
-        # with no shell commands is desired
-        if "panes" not in window_dict:
+        if not window_dict.get("panes"):
             window_dict["panes"] = [{"shell_command": []}]
 
         for pane_idx, pane_dict in enumerate(window_dict["panes"]):

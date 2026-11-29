@@ -377,3 +377,131 @@ def test_validate_schema_logs_debug(
     records = [r for r in caplog.records if r.msg == "validating workspace schema"]
     assert len(records) >= 1
     assert getattr(records[0], "tmux_session", None) == "test_validate"
+
+
+def test_expand_and_trickle_null_empty_panes_and_command_dicts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """expand() and trickle() normalize null/empty panes and single command dicts."""
+    monkeypatch.setenv("DEPLOY_ENV", "staging")
+    yaml_workspace = """
+    session_name: loader_shorthands
+    shell_command_before:
+      cmd: echo before-${DEPLOY_ENV}
+      sleep_after: 0
+    windows:
+      - window_name: omitted_panes
+      - window_name: null_panes
+        panes:
+      - window_name: empty_panes
+        panes: []
+      - window_name: single_cmd_dict
+        panes:
+          - shell_command:
+              cmd: ./deploy.sh ${DEPLOY_ENV}
+              enter: false
+          - shell_command: {}
+    """
+    raw = ConfigReader._load(fmt="yaml", content=yaml_workspace)
+    hydrated = loader.trickle(loader.expand(raw))
+
+    expected_before = {"cmd": "echo before-staging", "sleep_after": 0}
+    for idx in (0, 1, 2):
+        assert hydrated["windows"][idx]["panes"] == [
+            {"shell_command": [expected_before]},
+        ]
+
+    assert hydrated["windows"][3]["panes"] == [
+        {
+            "shell_command": [
+                expected_before,
+                {"cmd": "./deploy.sh staging", "enter": False},
+            ],
+        },
+        {
+            "shell_command": [expected_before],
+        },
+    ]
+    assert loader.expand_cmd(
+        {"cmd": "echo ${DEPLOY_ENV}", "enter": False, "focus": True},
+    ) == {
+        "focus": True,
+        "shell_command": [{"cmd": "echo staging", "enter": False}],
+    }
+
+
+@pytest.mark.parametrize(
+    ("yaml_workspace", "expected_exc", "match"),
+    [
+        (
+            "session_name: bad\nwindows:\n  - window_name: w\n    panes: 123\n",
+            TypeError,
+            r"panes must be list or None, got int",
+        ),
+        (
+            (
+                "session_name: bad\nwindows:\n  - window_name: w\n"
+                "    panes:\n      - 123\n"
+            ),
+            TypeError,
+            r"pane configuration must be str, list, dict, or None, got int",
+        ),
+        (
+            (
+                "session_name: bad\nwindows:\n  - window_name: w\n    panes:\n"
+                "      - shell_command: 123\n"
+            ),
+            TypeError,
+            r"shell_command must be str, list, dict, or None, got int",
+        ),
+        (
+            (
+                "session_name: bad\nwindows:\n  - window_name: w\n    panes:\n"
+                "      - shell_command:\n          - true\n"
+            ),
+            TypeError,
+            r"shell_command entries must be str or dict, got bool",
+        ),
+        (
+            (
+                "session_name: bad\nwindows:\n  - window_name: w\n    panes:\n"
+                "      - shell_command:\n          enter: false\n"
+            ),
+            ValueError,
+            r"shell_command dict entries must include a 'cmd' key",
+        ),
+        (
+            (
+                "session_name: bad\nwindows:\n  - window_name: w\n    panes:\n"
+                "      - shell_command:\n          cmd: 123\n"
+            ),
+            TypeError,
+            r"shell_command 'cmd' must be str, got int",
+        ),
+        (
+            (
+                "session_name: bad\nshell_command_before:\n  enter: false\n"
+                "windows:\n  - window_name: w\n"
+            ),
+            ValueError,
+            r"shell_command dict entries must include a 'cmd' key",
+        ),
+        (
+            (
+                "session_name: bad\nshell_command_before: 123\n"
+                "windows:\n  - window_name: w\n"
+            ),
+            TypeError,
+            r"shell_command_before must be str, list, dict, or None, got int",
+        ),
+    ],
+)
+def test_expand_rejects_malformed_panes_and_commands(
+    yaml_workspace: str,
+    expected_exc: type[Exception],
+    match: str,
+) -> None:
+    """expand() raises TypeError or ValueError on malformed panes/commands."""
+    raw = ConfigReader._load(fmt="yaml", content=yaml_workspace)
+    with pytest.raises(expected_exc, match=match):
+        loader.expand(raw)
