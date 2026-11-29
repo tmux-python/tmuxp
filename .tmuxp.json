@@ -17,7 +17,7 @@
           "focus": true
         },
         "pane",
-        "just watch-mypy",
+        "just watch-typecheck",
         "just watch-test"
       ]
     },

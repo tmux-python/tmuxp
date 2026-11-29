@@ -4,7 +4,7 @@
 set shell := ["bash", "-uc"]
 
 # File patterns
-py_files := "find . -type f -not -path '*/\\.*' | grep -i '.*[.]py$' 2> /dev/null"
+py_files := "git ls-files --cached --others --exclude-standard -- '*.py' '*.pyi'"
 test_files := "find . -type f -not -path '*/\\.*' | grep -i '.*[.]\\(yaml\\|py\\)$' 2> /dev/null"
 doc_files := "find . -type f -not -path '*/\\.*' | grep -i '.*[.]rst$\\|.*[.]md$\\|.*[.]css$\\|.*[.]py$\\|mkdocs\\.yml\\|CHANGES\\|TODO\\|.*conf\\.py' 2> /dev/null"
 
@@ -97,20 +97,20 @@ watch-ruff:
         just _entr-warn
     fi
 
-# Run mypy type checker
+# Run ty type checker
 [group: 'lint']
-mypy:
-    uv run mypy $({{ py_files }})
+typecheck:
+    uv run ty check
 
-# Watch files and run mypy on change
+# Watch files and run ty on change
 [group: 'lint']
-watch-mypy:
+watch-typecheck:
     #!/usr/bin/env bash
     set -euo pipefail
     if command -v entr > /dev/null; then
-        {{ py_files }} | entr -c just mypy
+        {{ py_files }} | entr -c just typecheck
     else
-        just mypy
+        just typecheck
         just _entr-warn
     fi
 

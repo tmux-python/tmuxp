@@ -77,10 +77,14 @@ dev = [
   "pytest-cov",
   # Lint
   "ruff>=0.17.1",
-  "mypy",
+  "ty==0.0.113",
   "types-docutils",
   "types-Pygments",
   "types-PyYAML",
+  "bpython",
+  "ipython",
+  "ptpython",
+  "shtab",
 ]
 
 docs = [
@@ -107,7 +111,7 @@ coverage =[
 ]
 lint = [
   "ruff>=0.17.1",
-  "mypy",
+  "ty==0.0.113",
   "types-docutils",
   "types-Pygments",
   "types-PyYAML",
@@ -127,6 +131,7 @@ exclude = [
 ]
 
 [tool.uv.exclude-newer-package]
+ty = false
 # git-pull packages release in lockstep with their workspaces, so a
 # fresh release blocking on the 3-day cooldown blocks every
 # contributor's `uv sync` until it clears. `false` exempts each
@@ -180,25 +185,18 @@ exclude_lines = [
   "if t.TYPE_CHECKING:",
 ]
 
-[tool.mypy]
-strict = true
-python_version = "3.11"
-files = [
-  "src/",
-  "tests/",
-]
-enable_incomplete_feature = []
+[tool.ty.environment]
+extra-paths = ["tests/fixtures/pluginsystem/plugins/tmuxp_test_plugin_bwb"]
+python-version = "3.11"
 
-[[tool.mypy.overrides]]
-module = [
-  "shtab",
-  "IPython.*",
-  "ptpython.*",
-  "prompt_toolkit.*",
-  "bpython",
-  "aafigure",
-]
-ignore_missing_imports = true
+[tool.ty.src]
+include = ["src", "tests", "docs", ".github/scripts", "conftest.py"]
+
+[tool.ty.rules]
+dynamic-function-decorator-return = "error"
+missing-type-argument = "error"
+possibly-unresolved-reference = "error"
+unsound-return = "error"
 
 [tool.ruff]
 target-version = "py311"
@@ -208,6 +206,7 @@ target-version = "py311"
 # set, and an explicit `select` would replace it rather than extend it.
 # `extend-select` layers this project's additional linters on top.
 extend-select = [
+  "ANN001", "ANN002", "ANN003", "ANN201", "ANN202", "ANN204", "ANN205", "ANN206",
   "E", # pycodestyle
   "F", # pyflakes
   "I", # isort
