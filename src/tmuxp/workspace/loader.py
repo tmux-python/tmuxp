@@ -90,6 +90,24 @@ _RawPaneInput: t.TypeAlias = (
 
 _COMMAND_KEYS = frozenset({"cmd", "enter", "sleep_before", "sleep_after"})
 
+_BUILTIN_WORKSPACE_BUILDERS = frozenset(
+    {
+        "classic",
+        "tmuxp.workspace.builder:WorkspaceBuilder",
+        "tmuxp.workspace.builder.WorkspaceBuilder",
+        "tmuxp.workspace.builder.classic:ClassicWorkspaceBuilder",
+        "tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder",
+    },
+)
+
+
+def _is_custom_workspace_builder(target: str | None) -> bool:
+    """Return True when ``target`` names a non-classic workspace builder."""
+    if not isinstance(target, str):
+        return False
+    stripped = target.strip()
+    return bool(stripped) and stripped not in _BUILTIN_WORKSPACE_BUILDERS
+
 
 def _normalize_expanded_cmd_dict(entry: Mapping[str, object]) -> _CommandDict:
     """Validate, shallow-copy, and shell-expand a single command mapping."""
@@ -247,11 +265,12 @@ def expand(
     ``start_directory``).
 
     :class:`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder` normalizes
-    window ``panes`` and pane ``shell_command`` shorthands directly without
-    mutating its input or expanding shell variables; call ``expand`` (followed
-    by :func:`trickle`) when loading workspace files that rely on variable
-    expansion, relative path resolution, or ``shell_command_before``,
-    ``start_directory``, and ``suppress_history`` inheritance.
+    omitted or ``None`` ``windows``, ``None`` window items, window ``panes``,
+    and pane ``shell_command`` shorthands directly without mutating its input or
+    expanding shell variables; call ``expand`` (followed by :func:`trickle`)
+    when loading workspace files that rely on variable expansion, relative path
+    resolution, or ``shell_command_before``, ``start_directory``, and
+    ``suppress_history`` inheritance.
 
     Parameters
     ----------
@@ -267,6 +286,15 @@ def expand(
     -------
     dict
         ``workspace_dict`` with variables, paths, and shorthands expanded.
+
+    Raises
+    ------
+    TypeError
+        If ``windows``, a window entry, ``panes``, a pane entry,
+        ``shell_command``, ``shell_command_before``, a command entry, or
+        ``"cmd"`` has an unsupported type.
+    ValueError
+        If a non-empty command mapping omits ``"cmd"``.
     """
     logger.debug(
         "expanding workspace config",
@@ -346,10 +374,26 @@ def expand(
 
     # recurse into window and pane workspace items
     if "windows" in workspace_dict:
-        workspace_dict["windows"] = [
-            expand(window, parent=workspace_dict)
-            for window in workspace_dict["windows"]
-        ]
+        raw_windows = workspace_dict["windows"]
+        if raw_windows is None:
+            workspace_dict["windows"] = [{"panes": [{"shell_command": []}]}]
+        elif isinstance(raw_windows, list):
+            expanded_windows: list[dict[str, t.Any]] = []
+            for window in raw_windows:
+                if window is None:
+                    expanded_windows.append({})
+                elif isinstance(window, dict):
+                    expanded_windows.append(expand(window, parent=workspace_dict))
+                else:
+                    msg = (
+                        "window configuration must be dict or None, "
+                        f"got {type(window).__name__}"
+                    )
+                    raise TypeError(msg)
+            workspace_dict["windows"] = expanded_windows
+        else:
+            msg = f"windows must be list or None, got {type(raw_windows).__name__}"
+            raise TypeError(msg)
     elif "panes" in workspace_dict:
         raw_panes = workspace_dict["panes"]
         pane_items: list[_RawPaneInput]
@@ -376,7 +420,9 @@ def trickle(workspace_dict: dict[str, t.Any]) -> dict[str, t.Any]:
 
     tmuxp allows certain commands to be default at the session, window
     level. shell_command_before trickles down and prepends the
-    ``shell_command`` for the pane.
+    ``shell_command`` for the pane. When ``windows`` is omitted (and no custom
+    ``workspace_builder`` is configured) or ``None``, a single blank window is
+    inferred so session-level defaults still propagate.
 
     Parameters
     ----------
@@ -386,6 +432,13 @@ def trickle(workspace_dict: dict[str, t.Any]) -> dict[str, t.Any]:
     Returns
     -------
     dict
+
+    Examples
+    --------
+    >>> trickle(
+    ...     expand({"session_name": "starter", "shell_command_before": "pwd"})
+    ... )["windows"]
+    [{'panes': [{'shell_command': [{'cmd': 'pwd'}]}]}]
     """
     logger.debug(
         "trickling down workspace defaults",
@@ -395,11 +448,41 @@ def trickle(workspace_dict: dict[str, t.Any]) -> dict[str, t.Any]:
     # prepends a pane's ``shell_command`` list with the window and sessions'
     # ``shell_command_before``.
 
+    if "windows" not in workspace_dict:
+        raw_builder = workspace_dict.get("workspace_builder")
+        if _is_custom_workspace_builder(
+            raw_builder if isinstance(raw_builder, str) else None,
+        ):
+            return workspace_dict
+        workspace_dict["windows"] = [{}]
+    elif workspace_dict["windows"] is None:
+        workspace_dict["windows"] = [{}]
+    elif not isinstance(workspace_dict["windows"], list):
+        msg = (
+            "windows must be list or None, "
+            f"got {type(workspace_dict['windows']).__name__}"
+        )
+        raise TypeError(msg)
+
+    normalized_windows: list[dict[str, t.Any]] = []
+    for raw_window in workspace_dict["windows"]:
+        if raw_window is None:
+            normalized_windows.append({})
+        elif isinstance(raw_window, dict):
+            normalized_windows.append(raw_window)
+        else:
+            msg = (
+                "window configuration must be dict or None, "
+                f"got {type(raw_window).__name__}"
+            )
+            raise TypeError(msg)
+    workspace_dict["windows"] = normalized_windows
+
     session_start_directory = workspace_dict.get("start_directory")
 
     suppress_history = workspace_dict.get("suppress_history")
 
-    for window_dict in workspace_dict["windows"]:
+    for window_dict in normalized_windows:
         # Prepend start_directory to relative window commands
         if session_start_directory:
             if "start_directory" not in window_dict:
@@ -420,7 +503,8 @@ def trickle(workspace_dict: dict[str, t.Any]) -> dict[str, t.Any]:
         if not window_dict.get("panes"):
             window_dict["panes"] = [{"shell_command": []}]
 
-        for pane_idx, pane_dict in enumerate(window_dict["panes"]):
+        panes_list: list[dict[str, t.Any]] = window_dict["panes"]
+        for pane_idx, pane_dict in enumerate(panes_list):
             commands_before = []
 
             # Prepend shell_command_before to commands

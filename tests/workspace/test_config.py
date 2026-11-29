@@ -494,6 +494,16 @@ def test_expand_and_trickle_null_empty_panes_and_command_dicts(
             TypeError,
             r"shell_command_before must be str, list, dict, or None, got int",
         ),
+        (
+            "session_name: bad\nwindows: 123\n",
+            TypeError,
+            r"windows must be list or None, got int",
+        ),
+        (
+            "session_name: bad\nwindows:\n  - 123\n",
+            TypeError,
+            r"window configuration must be dict or None, got int",
+        ),
     ],
 )
 def test_expand_rejects_malformed_panes_and_commands(
@@ -505,3 +515,105 @@ def test_expand_rejects_malformed_panes_and_commands(
     raw = ConfigReader._load(fmt="yaml", content=yaml_workspace)
     with pytest.raises(expected_exc, match=match):
         loader.expand(raw)
+
+
+def test_expand_and_trickle_omitted_and_null_windows(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Omitted windows, null windows, and null window items default to blank windows."""
+    omitted_yaml = """
+    session_name: starter
+    start_directory: ./app
+    suppress_history: false
+    shell_command_before: source .venv/bin/activate
+    """
+    omitted_raw = ConfigReader._load(fmt="yaml", content=omitted_yaml)
+    omitted_expanded = loader.expand(omitted_raw, cwd=tmp_path)
+    assert "windows" not in omitted_expanded
+
+    omitted_hydrated = loader.trickle(omitted_expanded)
+    expected_dir = str((tmp_path / "app").resolve(strict=False))
+    assert omitted_hydrated["windows"] == [
+        {
+            "start_directory": expected_dir,
+            "suppress_history": False,
+            "panes": [
+                {"shell_command": [{"cmd": "source .venv/bin/activate"}]},
+            ],
+        },
+    ]
+
+    null_raw = ConfigReader._load(
+        fmt="yaml",
+        content="session_name: null_windows\nwindows:\n",
+    )
+    null_expanded = loader.expand(null_raw, cwd=tmp_path)
+    assert null_expanded["windows"] == [{"panes": [{"shell_command": []}]}]
+    assert loader.trickle(null_expanded)["windows"] == [
+        {"panes": [{"shell_command": []}]},
+    ]
+
+    dash_raw = ConfigReader._load(
+        fmt="yaml",
+        content=(
+            "session_name: dash_windows\n"
+            "shell_command_before: echo ready\n"
+            "windows:\n  -\n  -\n"
+        ),
+    )
+    dash_hydrated = loader.trickle(loader.expand(dash_raw, cwd=tmp_path))
+    assert dash_hydrated["windows"] == [
+        {"panes": [{"shell_command": [{"cmd": "echo ready"}]}]},
+        {"panes": [{"shell_command": [{"cmd": "echo ready"}]}]},
+    ]
+
+    assert loader.trickle({"session_name": "direct_null", "windows": None})[
+        "windows"
+    ] == [{"panes": [{"shell_command": []}]}]
+    assert loader.trickle({"session_name": "direct_dash", "windows": [None]})[
+        "windows"
+    ] == [{"panes": [{"shell_command": []}]}]
+    assert (
+        loader.trickle(
+            loader.expand({"session_name": "explicit_empty", "windows": []}),
+        )["windows"]
+        == []
+    )
+
+    with pytest.raises(TypeError, match=r"windows must be list or None, got int"):
+        loader.trickle({"session_name": "bad", "windows": 123})
+    with pytest.raises(
+        TypeError,
+        match=r"window configuration must be dict or None, got int",
+    ):
+        loader.trickle({"session_name": "bad", "windows": [123]})
+
+
+def test_trickle_preserves_windowless_custom_workspace_builder() -> None:
+    """trickle() leaves omitted windows absent for custom workspace builders."""
+    custom = loader.trickle(
+        loader.expand(
+            {
+                "session_name": "custom_builder",
+                "workspace_builder": "pkg.mod:CustomBuilder",
+            },
+        ),
+    )
+    assert "windows" not in custom
+
+    for builtin in (
+        "classic",
+        "tmuxp.workspace.builder:WorkspaceBuilder",
+        "tmuxp.workspace.builder.WorkspaceBuilder",
+        "tmuxp.workspace.builder.classic:ClassicWorkspaceBuilder",
+        "tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder",
+    ):
+        hydrated = loader.trickle(
+            loader.expand(
+                {
+                    "session_name": "builtin_builder",
+                    "workspace_builder": builtin,
+                },
+            ),
+        )
+        assert hydrated["windows"] == [{"panes": [{"shell_command": []}]}]
