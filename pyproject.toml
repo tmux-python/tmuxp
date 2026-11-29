@@ -275,6 +275,10 @@ convention = "numpy"
 # caller-supplied args, so anything their `__str__` throws has to be
 # rendered into the line instead of propagating into the caller.
 "src/tmuxp/log.py" = ["BLE001"]
+# Runtime `TypedDict` construction needs eager annotations so CPython's
+# `_TypedDictMeta` populates `__required_keys__` and `__optional_keys__` from
+# `typing.NotRequired` instead of treating stringified fields as required.
+"src/tmuxp/types.py" = ["FA100", "I002"]
 
 [tool.pytest.ini_options]
 addopts = "--reruns=0 --tb=short --no-header --showlocals --doctest-modules"

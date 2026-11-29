@@ -43,6 +43,8 @@ if t.TYPE_CHECKING:
     import argparse
     from typing import TypeAlias
 
+    from tmuxp.types import WorkspaceConfig
+
     CLIColorModeLiteral: TypeAlias = t.Literal["auto", "always", "never"]
 
 
@@ -160,7 +162,7 @@ def create_import_subparser(
 class ImportConfigFn(t.Protocol):
     """Typing for import configuration callback function."""
 
-    def __call__(self, workspace_dict: dict[str, t.Any]) -> dict[str, t.Any]:
+    def __call__(self, workspace_dict: dict[str, t.Any]) -> WorkspaceConfig:
         """Execute tmuxp import function."""
         ...
 

@@ -14,12 +14,16 @@ logger = logging.getLogger(__name__)
 if t.TYPE_CHECKING:
     from typing import TypeAlias
 
+    from tmuxp.types import WorkspaceConfig
+
     FormatLiteral = t.Literal["json", "yaml"]
 
     RawConfigData: TypeAlias = dict[t.Any, t.Any]
 
+_ContentT = t.TypeVar("_ContentT", bound="WorkspaceConfig | RawConfigData")
 
-class ConfigReader:
+
+class ConfigReader(t.Generic[_ContentT]):
     r"""Parse string data (YAML and JSON) into a dictionary.
 
     >>> cfg = ConfigReader({ "session_name": "my session" })
@@ -29,8 +33,8 @@ class ConfigReader:
     '{\n  "session_name": "my session"\n}'
     """
 
-    def __init__(self, content: RawConfigData) -> None:
-        self.content = content
+    def __init__(self, content: _ContentT) -> None:
+        self.content: _ContentT = content
 
     @staticmethod
     def _load(fmt: FormatLiteral, content: str) -> dict[str, t.Any]:
@@ -56,7 +60,7 @@ class ConfigReader:
         raise NotImplementedError(msg)
 
     @classmethod
-    def load(cls, fmt: FormatLiteral, content: str) -> ConfigReader:
+    def load(cls, fmt: FormatLiteral, content: str) -> ConfigReader[dict[str, t.Any]]:
         """Load raw config data into a ConfigReader instance (to dump later).
 
         >>> cfg = ConfigReader.load("json", '{ "session_name": "my session" }')
@@ -71,7 +75,7 @@ class ConfigReader:
         >>> cfg.content
         {'session_name': 'my session'}
         """
-        return cls(
+        return ConfigReader(
             content=cls._load(
                 fmt=fmt,
                 content=content,
@@ -126,7 +130,7 @@ class ConfigReader:
         )
 
     @classmethod
-    def from_file(cls, path: pathlib.Path) -> ConfigReader:
+    def from_file(cls, path: pathlib.Path) -> ConfigReader[dict[str, t.Any]]:
         r"""Load data from file path.
 
         **YAML file**
@@ -163,12 +167,12 @@ class ConfigReader:
         >>> cfg.content
         {'session_name': 'my session'}
         """
-        return cls(content=cls._from_file(path=path))
+        return ConfigReader(content=cls._from_file(path=path))
 
     @staticmethod
     def _dump(
         fmt: FormatLiteral,
-        content: RawConfigData,
+        content: WorkspaceConfig | RawConfigData,
         indent: int = 2,
         **kwargs: t.Any,
     ) -> str:

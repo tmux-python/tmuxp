@@ -66,7 +66,7 @@ Assorted helpers used across tmuxp.
 :::{grid-item-card} Types
 :link: types
 :link-type: doc
-Shared type definitions.
+Workspace {class}`~tmuxp.types.WorkspaceConfig` schemas and shared type aliases.
 :::
 
 ::::

@@ -89,7 +89,7 @@ if t.TYPE_CHECKING:
     from libtmux.session import Session
     from typing_extensions import TypedDict
 
-    from tmuxp.types import StrPath
+    from tmuxp.types import StrPath, WorkspaceConfig
 
     CLIColorsLiteral: TypeAlias = t.Literal[56, 88]
     CLIColorModeLiteral: TypeAlias = t.Literal["auto", "always", "never"]
@@ -134,15 +134,16 @@ class CLILoadNamespace(argparse.Namespace):
 
 
 def load_plugins(
-    session_config: dict[str, t.Any],
+    session_config: WorkspaceConfig | dict[str, t.Any],
     colors: Colors | None = None,
 ) -> list[t.Any]:
     """Load and return plugins in workspace.
 
     Parameters
     ----------
-    session_config : dict
-        Session configuration dictionary.
+    session_config : WorkspaceConfig | dict
+        Workspace whose optional ``plugins`` key lists dotted
+        :class:`~tmuxp.plugin.TmuxpPlugin` import paths.
     colors : :class:`~tmuxp._internal.colors.Colors` | None
         Colors instance for output formatting. If None, uses
         :attr:`~tmuxp._internal.colors.ColorMode.AUTO`.

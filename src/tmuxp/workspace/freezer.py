@@ -12,48 +12,52 @@ if t.TYPE_CHECKING:
     from libtmux.session import Session
     from libtmux.window import Window
 
+    from tmuxp.types import WorkspaceConfig
 
-def inline(workspace_dict: dict[str, t.Any]) -> t.Any:
+
+def inline(workspace_dict: WorkspaceConfig | dict[str, t.Any]) -> t.Any:
     """Return workspace with inlined shorthands.
 
     Opposite of :func:`~tmuxp.workspace.loader.expand`.
 
     Parameters
     ----------
-    workspace_dict : dict
+    workspace_dict : WorkspaceConfig | dict
+        Expanded workspace whose single-item command lists are collapsed in
+        place.
 
     Returns
     -------
-    dict
-        workspace with shorthands inlined.
+    dict | str
+        Workspace with shorthands inlined, or the bare command when ``workspace_dict``
+        held only a single ``shell_command``.
     """
+    raw = t.cast("dict[str, t.Any]", workspace_dict)
     if (
-        "shell_command" in workspace_dict
-        and isinstance(workspace_dict["shell_command"], list)
-        and len(workspace_dict["shell_command"]) == 1
+        "shell_command" in raw
+        and isinstance(raw["shell_command"], list)
+        and len(raw["shell_command"]) == 1
     ):
-        workspace_dict["shell_command"] = workspace_dict["shell_command"][0]
+        raw["shell_command"] = raw["shell_command"][0]
 
-        if len(workspace_dict.keys()) == 1:
-            return workspace_dict["shell_command"]
+        if len(raw.keys()) == 1:
+            return raw["shell_command"]
     if (
-        "shell_command_before" in workspace_dict
-        and isinstance(workspace_dict["shell_command_before"], list)
-        and len(workspace_dict["shell_command_before"]) == 1
+        "shell_command_before" in raw
+        and isinstance(raw["shell_command_before"], list)
+        and len(raw["shell_command_before"]) == 1
     ):
-        workspace_dict["shell_command_before"] = workspace_dict["shell_command_before"][
-            0
-        ]
+        raw["shell_command_before"] = raw["shell_command_before"][0]
 
     # recurse into window and pane workspace items
-    if "windows" in workspace_dict:
-        workspace_dict["windows"] = [
-            inline(window) for window in workspace_dict["windows"]
+    if "windows" in raw:
+        raw["windows"] = [inline(window) for window in raw["windows"]]
+    if "panes" in raw:
+        raw["panes"] = [
+            inline(pane) if isinstance(pane, dict) else pane for pane in raw["panes"]
         ]
-    if "panes" in workspace_dict:
-        workspace_dict["panes"] = [inline(pane) for pane in workspace_dict["panes"]]
 
-    return workspace_dict
+    return raw
 
 
 def freeze(session: Session) -> dict[str, t.Any]:
