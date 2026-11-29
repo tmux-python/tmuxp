@@ -44,6 +44,12 @@ $ tmuxp@next load yoursession
 _Notes on the upcoming release will go here._
 <!-- END PLACEHOLDER - ADD NEW CHANGELOG ENTRIES BELOW THIS LINE -->
 
+Direct callers of `tmuxp.shell.get_ipython()` can supply explicit IPython flags
+such as `--no-banner` and `--no-confirm-exit` in order. Previously, passing flags
+raised `KeyError(0)` in the IPython parser. CI now checks the CLI, documentation
+extensions, tests and build helpers with ty.
+([#1120](https://github.com/tmux-python/tmuxp/pull/1120))
+
 ## tmuxp 1.84.0 (2026-11-28)
 
 tmuxp 1.84.0 updates libtmux to 0.70.0. `tmuxp shell` no longer writes
