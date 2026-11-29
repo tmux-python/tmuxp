@@ -27,6 +27,37 @@ _Notes on the upcoming release will be added here_
 
 ## tmuxp 1.85.x (unreleased)
 
+### Default blank window when `windows` is omitted or `null` (#1117, #1116)
+
+#### Workspace files and CLI
+
+No migration is required for valid workspace files:
+
+- Workspace files omitting `windows` (when no custom `workspace_builder` is
+  configured), leaving `windows:` empty (`null`), or listing bare `-` (`null`)
+  window items now open with a single blank window and pane in
+  {ref}`tmuxp load <cli-load>` and inherit session-level `start_directory`,
+  `suppress_history`, and `shell_command_before` (previously omitting `windows`
+  raised {exc}`KeyError` and `windows: null` raised {exc}`TypeError`).
+- Custom `workspace_builder` workspace files that omit `windows` now load
+  without raising `KeyError` or injecting synthetic `windows`.
+- {ref}`tmuxp ls <cli-ls>` `--tree --full` renders bare `-` (`null`) entries
+  inside `windows` as `window <index>` rather than skipping them.
+- Non-list `windows` values and non-mapping window entries raise `TypeError`
+  during expansion before creating a tmux session.
+
+#### Python API
+
+- {class}`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder` treats an
+  omitted or `None` `windows` key as a single blank window (and `None` entries
+  inside `windows` as blank windows) without mutating `session_config`, while
+  keeping an explicit `windows: []` list as zero configured windows.
+  {func}`~tmuxp.workspace.loader.trickle` leaves `"windows"` absent when a
+  custom `workspace_builder` omits `windows`.
+- Non-list `windows` values and non-mapping window entries raise `TypeError` in
+  {meth}`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder.build` before
+  creating a tmux session or running `before_script`.
+
 ### Shorthand panes and commands (#1115, #1012)
 
 #### Workspace files and CLI
