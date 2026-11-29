@@ -333,8 +333,12 @@ def _render_config_tree(config: dict[str, t.Any], colors: Colors) -> list[str]:
     raw_windows = config.get("windows")
     windows = raw_windows if isinstance(raw_windows, list) else []
 
-    for i, window in enumerate(windows):
-        if not isinstance(window, dict):
+    for i, raw_window in enumerate(windows):
+        if raw_window is None:
+            window: dict[str, t.Any] = {}
+        elif isinstance(raw_window, dict):
+            window = raw_window
+        else:
             continue
 
         is_last_window = i == len(windows) - 1
@@ -342,7 +346,7 @@ def _render_config_tree(config: dict[str, t.Any], colors: Colors) -> list[str]:
         child_prefix = "    " if is_last_window else "│   "
 
         # Window line
-        window_name = window.get("window_name", f"window {i}")
+        window_name = window.get("window_name") or f"window {i}"
         layout = window.get("layout", "")
         layout_info = f" [{layout}]" if layout else ""
         lines.append(f"{prefix}{colors.info(window_name)}{colors.muted(layout_info)}")
