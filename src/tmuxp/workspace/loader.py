@@ -8,25 +8,32 @@ import pathlib
 import subprocess
 import typing as t
 
+if t.TYPE_CHECKING:
+    import types
+
 logger = logging.getLogger(__name__)
 
 
 def optional_windows_and_pane(
-    workspace_dict: t.Dict[str, t.Any],
+    workspace_dict: dict[str, t.Any],
 ) -> bool:
-    """Determine if a window or pane should be included based on `if` conditions.
+    """Determine if a window or pane should be included based on ``if`` conditions.
 
-    The function evaluates the 'if' condition specified in `workspace_dict` to determine inclusion:
-    - If 'if' key is not present, it defaults to True.
-    - If 'if' is a string or boolean, it's treated as a shell variable.
-    - 'if' can be a dictionary containing 'shell', 'shell_var' or 'python' keys with valid expressions.
-    - 'shell_var' expressions are expanded and checked against true values ('y', 'yes', '1', 'on', 'true', 't').
-    - 'shell' expressions are evaluated using subprocess
-    - 'python' expressions are evaluated using `exec()`
+    Evaluates the ``if`` condition specified in ``workspace_dict`` to determine
+    inclusion:
+
+    - If ``if`` key is not present, it defaults to True.
+    - If ``if`` is a string or boolean, it's treated as a shell variable.
+    - ``if`` can be a dictionary containing ``shell``, ``shell_var`` or
+      ``python`` keys with valid expressions.
+    - ``shell_var`` expressions are expanded and checked against true values
+      (``'y'``, ``'yes'``, ``'1'``, ``'on'``, ``'true'``, ``'t'``).
+    - ``shell`` expressions are evaluated using subprocess.
+    - ``python`` expressions are evaluated using ``exec()``.
 
     Parameters
     ----------
-    workspace_dict : Dict
+    workspace_dict : dict
         A dictionary containing pane/window configuration data.
 
     Returns
@@ -45,16 +52,17 @@ def optional_windows_and_pane(
     ):
         msg = f"if conditions does not contains valid expression: {if_cond}"
         raise ValueError(msg)
-    if "shell_var" in if_cond:
-        if expandshell(str(if_cond["shell_var"])).lower() not in {
-            "y",
-            "yes",
-            "1",
-            "on",
-            "true",
-            "t",
-        }:
-            return False
+    if "shell_var" in if_cond and expandshell(
+        str(if_cond["shell_var"])
+    ).lower() not in {
+        "y",
+        "yes",
+        "1",
+        "on",
+        "true",
+        "t",
+    }:
+        return False
     if "shell" in if_cond and (
         subprocess.run(
             expandshell(if_cond["shell"]),
@@ -68,9 +76,9 @@ def optional_windows_and_pane(
         # assign the result of the last statement from the python snippet
         py_statements = if_cond["python"].split(";")
         py_statements[-1] = f"ret={py_statements[-1]}"
-        locals = {}
-        exec(";".join(py_statements), {}, locals)
-        if not locals["ret"]:
+        local_ns: dict[str, types.ModuleType | bool | int | float | str | None] = {}
+        exec(";".join(py_statements), {}, local_ns)  # noqa: S102
+        if not local_ns["ret"]:
             return False
     return True
 
@@ -250,7 +258,10 @@ def expand(
         window_dicts = filter(optional_windows_and_pane, window_dicts)
         window_dicts = (expand(x, parent=workspace_dict) for x in window_dicts)
         # remove windows that has no panels (e.g. due to if conditions)
-        window_dicts = filter(lambda x: len(x["panes"]), window_dicts)
+        window_dicts = filter(
+            lambda x: "panes" not in x or len(x["panes"]) > 0,
+            window_dicts,
+        )
         workspace_dict["windows"] = list(window_dicts)
 
     elif "panes" in workspace_dict:
