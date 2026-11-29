@@ -95,6 +95,9 @@ if t.TYPE_CHECKING:
         window: Window | None
         pane: Pane | None
 
+    class _PtPythonNamespace(t.TypedDict):
+        globals: LaunchImports
+
 
 _Value = t.TypeVar("_Value")
 
@@ -114,20 +117,19 @@ class _ShellConfig(t.Protocol):
 
 
 @t.runtime_checkable
-class _LegacyRepl(_ShellConfig, t.Protocol):
+class _PtPythonRepl(_ShellConfig, t.Protocol):
     def embed(
         self,
-        namespace: dict[str, _Value],
-        /,
         *,
         history_filename: str,
         vi_mode: bool,
         configure: Callable[[PythonRepl], None],
+        **namespace: Unpack[_PtPythonNamespace],
     ) -> None: ...
 
 
 @t.runtime_checkable
-class _LegacyPtIPython(t.Protocol):
+class _PtIPython(t.Protocol):
     def embed(
         self,
         *,
@@ -138,15 +140,39 @@ class _LegacyPtIPython(t.Protocol):
     ) -> None: ...
 
 
-_ModuleAPI = t.TypeVar("_ModuleAPI")
-
-
-def _shell_module(name: str, api: type[_ModuleAPI]) -> _ModuleAPI:
-    """Load an optional shell module and check its required entry points."""
-    module = importlib.import_module(name)
-    if isinstance(module, api):
+def _legacy_ipython() -> _LegacyIPython:
+    """Load IPython's pre-0.11 shell interface."""
+    module = importlib.import_module("IPython.Shell")
+    if isinstance(module, _LegacyIPython):
         return module
-    msg = f"{name} does not provide the expected shell interface"
+    msg = "IPython.Shell does not provide IPShell"
+    raise ImportError(msg)
+
+
+def _ptpython_repl() -> _PtPythonRepl:
+    """Resolve the current or legacy ptpython embed and configuration functions."""
+    for name in ("ptpython.repl", "prompt_toolkit.contrib.repl"):
+        try:
+            module = importlib.import_module(name)
+        except ImportError:
+            continue
+        if isinstance(module, _PtPythonRepl):
+            return module
+    msg = "ptpython does not provide embed and run_config"
+    raise ImportError(msg)
+
+
+def _ptipython_modules() -> tuple[_PtIPython, _ShellConfig]:
+    """Resolve embed and run_config from the same ptpython generation."""
+    for package in ("ptpython", "prompt_toolkit.contrib"):
+        try:
+            ipython = importlib.import_module(f"{package}.ipython")
+            repl = importlib.import_module(f"{package}.repl")
+        except ImportError:
+            continue
+        if isinstance(ipython, _PtIPython) and isinstance(repl, _ShellConfig):
+            return ipython, repl
+    msg = "ptpython does not provide its IPython embed and configuration functions"
     raise ImportError(msg)
 
 
@@ -156,7 +182,7 @@ def has_ipython() -> bool:
         from IPython import start_ipython  # NOQA: F401
     except ImportError:
         try:
-            _shell_module("IPython.Shell", _LegacyIPython)
+            _legacy_ipython()
         except ImportError:
             return False
 
@@ -166,12 +192,9 @@ def has_ipython() -> bool:
 def has_ptpython() -> bool:
     """Return True if ptpython is installed."""
     try:
-        _shell_module("ptpython.repl", _LegacyRepl)
+        _ptpython_repl()
     except ImportError:
-        try:
-            _shell_module("prompt_toolkit.contrib.repl", _LegacyRepl)
-        except ImportError:
-            return False
+        return False
 
     return True
 
@@ -179,14 +202,9 @@ def has_ptpython() -> bool:
 def has_ptipython() -> bool:
     """Return True if ptpython + ipython are both installed."""
     try:
-        _shell_module("ptpython.ipython", _LegacyPtIPython)
-        _shell_module("ptpython.repl", _ShellConfig)
+        _ptipython_modules()
     except ImportError:
-        try:
-            _shell_module("prompt_toolkit.contrib.ipython", _LegacyPtIPython)
-            _shell_module("prompt_toolkit.contrib.repl", _ShellConfig)
-        except ImportError:
-            return False
+        return False
 
     return True
 
@@ -261,7 +279,7 @@ def get_ipython(
         # Explicitly pass an empty list as arguments, because otherwise
         # IPython would use sys.argv from this script.
         # Notebook not supported for IPython < 0.11.
-        legacy = _shell_module("IPython.Shell", _LegacyIPython)
+        legacy = _legacy_ipython()
 
         def launch_ipython() -> None:
             imported_objects = get_launch_args(**options)
@@ -275,21 +293,16 @@ def get_ptpython(
     options: LaunchOptionalImports, vi_mode: bool = False
 ) -> Callable[[], None]:
     """Return ptpython shell."""
-    try:
-        from ptpython.repl import embed, run_config
-    except ImportError:
-        legacy = _shell_module("prompt_toolkit.contrib.repl", _LegacyRepl)
-        embed = legacy.embed
-        run_config = legacy.run_config
+    repl = _ptpython_repl()
 
     def launch_ptpython() -> None:
         imported_objects = get_launch_args(**options)
         history_filename = str(pathlib.Path("~/.ptpython_history").expanduser())
-        embed(
-            dict(imported_objects),
+        repl.embed(
+            globals=imported_objects,
             history_filename=history_filename,
             vi_mode=vi_mode,
-            configure=run_config,
+            configure=repl.run_config,
         )
 
     return launch_ptpython
@@ -302,24 +315,16 @@ def get_ptipython(
 
     Run renamed to launch, get_imported_objects renamed to get_launch_args
     """
-    try:
-        from ptpython.ipython import embed
-        from ptpython.repl import run_config
-    except ImportError:
-        # prompt_toolkit < v0.27
-        embed = _shell_module("prompt_toolkit.contrib.ipython", _LegacyPtIPython).embed
-        run_config = _shell_module(
-            "prompt_toolkit.contrib.repl", _ShellConfig
-        ).run_config
+    ipython, repl = _ptipython_modules()
 
     def launch_ptipython() -> None:
         imported_objects = get_launch_args(**options)
         history_filename = str(pathlib.Path("~/.ptpython_history").expanduser())
-        embed(
+        ipython.embed(
             user_ns=imported_objects,
             history_filename=history_filename,
             vi_mode=vi_mode,
-            configure=run_config,
+            configure=repl.run_config,
         )
 
     return launch_ptipython

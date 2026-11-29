@@ -186,7 +186,6 @@ exclude_lines = [
 ]
 
 [tool.ty.environment]
-extra-paths = ["tests/fixtures/pluginsystem/plugins/tmuxp_test_plugin_bwb"]
 python-version = "3.11"
 
 [tool.ty.src]

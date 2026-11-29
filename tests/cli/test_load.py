@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import contextlib
+import inspect
 import io
 import pathlib
+import sys
 import typing as t
 
 import libtmux
@@ -527,10 +529,6 @@ def test_load_plugins(
     monkeypatch_plugin_test_packages: None,
 ) -> None:
     """Test loading via tmuxp load with plugins."""
-    from tmuxp_test_plugin_bwb.plugin import (
-        PluginBeforeWorkspaceBuilder,
-    )
-
     plugins_config = test_utils.read_workspace_file("workspace/builder/plugin_bwb.yaml")
 
     session_config = ConfigReader._load(fmt="yaml", content=plugins_config)
@@ -540,11 +538,10 @@ def test_load_plugins(
 
     assert len(plugins) == 1
 
-    test_plugin_class_types = [
-        PluginBeforeWorkspaceBuilder().__class__,
-    ]
-    for plugin in plugins:
-        assert plugin.__class__ in test_plugin_class_types
+    fixture_module = sys.modules["tmuxp_test_plugin_bwb.plugin"]
+    assert ("PluginBeforeWorkspaceBuilder", type(plugins[0])) in inspect.getmembers(
+        fixture_module, inspect.isclass
+    )
 
 
 class PluginVersionTestFixture(t.NamedTuple):

@@ -9,18 +9,20 @@ from tmuxp.plugin import TmuxpPlugin
 if t.TYPE_CHECKING:
     from typing_extensions import Unpack
 
-    from ._types import PluginTestConfigSchema
+    from tmuxp._internal.types import PluginConfigSchema
 
 
 class MyTestTmuxpPlugin(TmuxpPlugin):
     """Base class for testing tmuxp plugins with version constraints."""
 
-    def __init__(self, **config: Unpack[PluginTestConfigSchema]) -> None:
-        assert isinstance(config, dict)
-        tmux_version = config.pop("tmux_version", None)
-        libtmux_version = config.pop("libtmux_version", None)
-        tmuxp_version = config.pop("tmuxp_version", None)
-
+    def __init__(
+        self,
+        *,
+        tmux_version: str | None = None,
+        libtmux_version: str | None = None,
+        tmuxp_version: str | None = None,
+        **config: Unpack[PluginConfigSchema],
+    ) -> None:
         super().__init__(**config)
 
         # WARNING! This should not be done in anything but a test
