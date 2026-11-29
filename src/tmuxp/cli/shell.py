@@ -6,15 +6,17 @@ import argparse
 import logging
 import os
 import pathlib
+import subprocess
+import sys
 import typing as t
 
 from libtmux.server import Server
 
-from tmuxp import util
+from tmuxp import exc, util
 from tmuxp._compat import PY3, PYMINOR
 
 from ._colors import Colors, build_description, get_color_mode
-from .utils import tmuxp_echo
+from .utils import prompt_yes_no, tmuxp_echo
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +30,7 @@ SHELL_DESCRIPTION = build_description(
             [
                 "tmuxp shell",
                 "tmuxp shell -L mysocket",
+                "tmuxp shell -y mysession mywindow",
                 "tmuxp shell -c 'print(server.sessions)'",
                 "tmuxp shell --best",
             ],
@@ -55,7 +58,7 @@ class CLIShellNamespace(argparse.Namespace):
     """Typed :class:`argparse.Namespace` for tmuxp shell command."""
 
     color: CLIColorModeLiteral
-    session_name: str
+    session_name: str | None
     socket_name: str | None
     socket_path: str | None
     colors: CLIColorsLiteral | None
@@ -65,6 +68,7 @@ class CLIShellNamespace(argparse.Namespace):
     shell: CLIShellLiteral | None
     use_pythonrc: bool
     use_vi_mode: bool
+    answer_yes: bool
 
 
 def create_shell_subparser(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
@@ -169,6 +173,14 @@ def create_shell_subparser(parser: argparse.ArgumentParser) -> argparse.Argument
         help="use vi-mode in ptpython/ptipython",
         default=False,
     )
+    parser.add_argument(
+        "-y",
+        "--yes",
+        dest="answer_yes",
+        action="store_true",
+        help="answer yes to server, session, and window creation prompts",
+        default=False,
+    )
     return parser
 
 
@@ -201,21 +213,104 @@ def command_shell(
 
     server = Server(socket_name=args.socket_name, socket_path=args.socket_path)
 
-    server.raise_if_dead()
+    interactive = sys.stdin.isatty() and sys.stdout.isatty()
 
-    current_pane = util.get_current_pane(server=server)
+    try:
+        server.raise_if_dead()
+    except subprocess.CalledProcessError:
+        if not args.answer_yes and not interactive:
+            raise
+        if not (
+            args.answer_yes
+            or prompt_yes_no(
+                "No tmux server running. Start one?",
+                default=True,
+                color_mode=color_mode,
+            )
+        ):
+            return
+        session = server.new_session(
+            session_name=args.session_name,
+            window_name=args.window_name,
+        )
+        # $TMUX_PANE in os.environ belongs to an outer server, not this new one.
+        current_pane = None
+    else:
+        # Each tmux server numbers panes from %0; ignore $TMUX_PANE across servers.
+        is_outer_server = bool(
+            env_tmux
+            and (
+                pathlib.Path(env_tmux.split(",")[0]).resolve(strict=False)
+                != pathlib.Path(
+                    server.cmd("display-message", "-p", "#{socket_path}").stdout[0]
+                ).resolve(strict=False)
+            )
+        )
+        current_pane = None if is_outer_server else util.get_current_pane(server=server)
 
-    session = util.get_session(
-        server=server,
-        session_name=args.session_name,
-        current_pane=current_pane,
-    )
+        try:
+            if is_outer_server and args.session_name is None and server.sessions:
+                session = server.sessions[0]
+            else:
+                session = util.get_session(
+                    server=server,
+                    session_name=args.session_name,
+                    current_pane=current_pane,
+                )
+        except exc.SessionNotFound:
+            if not args.answer_yes and not interactive:
+                raise
+            session_prompt = (
+                f"Session {args.session_name!r} does not exist. Create?"
+                if args.session_name
+                else "No tmux session exists. Create?"
+            )
+            if not (
+                args.answer_yes
+                or prompt_yes_no(
+                    session_prompt,
+                    default=True,
+                    color_mode=color_mode,
+                )
+            ):
+                return
+            session = server.new_session(
+                session_name=args.session_name,
+                window_name=args.window_name,
+            )
+            current_pane = None
 
-    window = util.get_window(
-        session=session,
-        window_name=args.window_name,
-        current_pane=current_pane,
-    )
+        if current_pane is not None and current_pane.session_id != session.id:
+            current_pane = None
+
+    try:
+        window = util.get_window(
+            session=session,
+            window_name=args.window_name,
+            current_pane=current_pane,
+        )
+    except exc.WindowNotFound:
+        if not args.answer_yes and not interactive:
+            raise
+        window_prompt = (
+            f"Window {args.window_name!r} does not exist. Create?"
+            if args.window_name
+            else "No tmux window exists. Create?"
+        )
+        if not (
+            args.answer_yes
+            or prompt_yes_no(
+                window_prompt,
+                default=True,
+                color_mode=color_mode,
+            )
+        ):
+            return
+        window = session.new_window(window_name=args.window_name, attach=False)
+        current_pane = None
+
+    if current_pane is not None and current_pane.window_id != window.id:
+        current_pane = None
 
     pane = util.get_pane(window=window, current_pane=current_pane)
 
