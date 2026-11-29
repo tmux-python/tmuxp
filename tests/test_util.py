@@ -395,8 +395,11 @@ def test_run_hook_commands_suppresses_failure_output(
 
     suppressed = [r for r in caplog.records if hasattr(r, "tmux_stdout_len")]
     assert len(suppressed) == 1
-    assert hasattr(suppressed[0], "tmux_stderr_len")
+    stdout_len = getattr(suppressed[0], "tmux_stdout_len", None)
+    stderr_len = getattr(suppressed[0], "tmux_stderr_len", None)
+    assert isinstance(stdout_len, int)
+    assert isinstance(stderr_len, int)
     if expect_stdout:
-        assert suppressed[0].tmux_stdout_len > 0
+        assert stdout_len > 0
     else:
-        assert suppressed[0].tmux_stderr_len > 0
+        assert stderr_len > 0

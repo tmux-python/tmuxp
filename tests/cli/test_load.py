@@ -30,6 +30,9 @@ from tmuxp.cli.load import (
 from tmuxp.workspace import loader
 from tmuxp.workspace.builder import WorkspaceBuilder
 
+if t.TYPE_CHECKING:
+    from tmuxp._internal.colors import Colors
+
 
 def test_load_workspace(
     server: Server,
@@ -1074,7 +1077,7 @@ windows:
 
     def fake_reattach(
         _builder: WorkspaceBuilder,
-        _colors: object | None = None,
+        _colors: Colors | None = None,
     ) -> None:
         nonlocal reattach_called
         reattach_called = True
