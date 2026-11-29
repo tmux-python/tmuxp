@@ -270,7 +270,7 @@ def get_ipython(
 
         def launch_ipython() -> None:
             imported_objects = get_launch_args(**options)
-            ipython_arguments = extra_args or get_ipython_arguments()
+            ipython_arguments = list(extra_args) or get_ipython_arguments()
             start_ipython(argv=ipython_arguments, user_ns=imported_objects)
 
         return launch_ipython  # NOQA: TRY300
