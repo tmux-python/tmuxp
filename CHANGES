@@ -50,6 +50,18 @@ raised `KeyError(0)` in the IPython parser. CI now checks the CLI, documentation
 extensions, tests and build helpers with ty.
 ([#1120](https://github.com/tmux-python/tmuxp/pull/1120))
 
+### What's new
+
+#### Interactive creation prompts and `--yes` in `tmuxp shell` (#642)
+
+{ref}`tmuxp-shell` now prompts to start a stopped tmux server or create a
+missing session or window when standard input and standard output are
+terminals, and accepts `-y` (`--yes`) to create missing targets without
+prompting. Non-interactive invocations without `-y` still raise. Targeting
+another server, session, or window from inside tmux also ignores the outer
+`$TMUX_PANE` instead of failing pane lookup or colliding across servers. See
+{ref}`cli-shell-prompts` for details.
+
 ## tmuxp 1.84.0 (2026-11-28)
 
 tmuxp 1.84.0 updates libtmux to 0.70.0. `tmuxp shell` no longer writes
