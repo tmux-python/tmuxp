@@ -588,26 +588,54 @@ def extract_workspace_fields(filepath: pathlib.Path) -> WorkspaceFields:
         if isinstance(config.content, dict):
             session_name = str(config.content.get("session_name", ""))
 
-            # Extract window names and pane commands
-            for window in config.content.get("windows", []):
+            raw_windows = config.content.get("windows")
+            window_items = raw_windows if isinstance(raw_windows, list) else []
+            for window in window_items:
                 if not isinstance(window, dict):
                     continue
 
-                # Window name
                 if window_name := window.get("window_name"):
                     windows.append(str(window_name))
 
-                # Pane commands
-                for pane in window.get("panes", []):
+                raw_panes = window.get("panes")
+                pane_items = raw_panes if isinstance(raw_panes, list) else []
+                for pane in pane_items:
                     if isinstance(pane, str):
-                        panes.append(pane)
+                        if pane not in ("blank", "pane"):
+                            panes.append(pane)
+                    elif isinstance(pane, list):
+                        for item in pane:
+                            if isinstance(item, str) and item not in ("blank", "pane"):
+                                panes.append(item)
+                            elif isinstance(item, dict) and isinstance(
+                                item.get("cmd"),
+                                str,
+                            ):
+                                panes.append(item["cmd"])
                     elif isinstance(pane, dict):
-                        # shell_command can be str or list
-                        cmds = pane.get("shell_command", [])
+                        if "cmd" in pane and "shell_command" not in pane:
+                            if isinstance(pane["cmd"], str):
+                                panes.append(pane["cmd"])
+                            continue
+                        cmds = pane.get("shell_command")
                         if isinstance(cmds, str):
-                            panes.append(cmds)
+                            if cmds not in ("blank", "pane"):
+                                panes.append(cmds)
+                        elif isinstance(cmds, dict):
+                            if isinstance(cmds.get("cmd"), str):
+                                panes.append(cmds["cmd"])
                         elif isinstance(cmds, list):
-                            panes.extend(str(cmd) for cmd in cmds if cmd)
+                            for cmd in cmds:
+                                if isinstance(cmd, str) and cmd not in (
+                                    "blank",
+                                    "pane",
+                                ):
+                                    panes.append(cmd)
+                                elif isinstance(cmd, dict) and isinstance(
+                                    cmd.get("cmd"),
+                                    str,
+                                ):
+                                    panes.append(cmd["cmd"])
     except (yaml.YAMLError, json.JSONDecodeError, OSError):
         # If config parsing fails, continue with empty content fields
         pass

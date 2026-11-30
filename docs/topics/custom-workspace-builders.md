@@ -18,16 +18,28 @@ If you only want to set these keys in a workspace file, see
 
 ## How a workspace is built
 
-1. {ref}`tmuxp load <cli-load>` reads the YAML/JSON file and expands it
-   (shorthand, environment variables, trickle-down defaults).
+1. {ref}`tmuxp load <cli-load>` reads the YAML or JSON workspace file and runs
+   {func}`~tmuxp.workspace.loader.expand` and
+   {func}`~tmuxp.workspace.loader.trickle` (shorthands, `~` and `${VAR}`
+   expansion, relative paths, and trickle-down defaults).
 2. tmuxp resolves which builder to use from the
-   {ref}`workspace_builder <workspace-builder-key>` config key (default: the
-   classic builder).
+   {ref}`workspace_builder <workspace-builder-key>` key (default: the classic
+   builder).
 3. tmuxp constructs the builder with the expanded workspace and a
    {class}`libtmux.Server`, then calls
    {meth}`~tmuxp.workspace.builder.protocol.WorkspaceBuilderProtocol.build`.
 4. The builder creates the session, windows, and panes, honoring plugin hooks
    and progress callbacks.
+
+When called directly from Python, `ClassicWorkspaceBuilder` also accepts
+unexpanded window `panes` and pane `shell_command` shorthands (including
+{func}`~tmuxp.workspace.freezer.freeze` and
+{func}`~tmuxp.workspace.freezer.inline` output). It validates and normalizes
+every window's `panes` before creating a tmux session or running
+`before_script`, without mutating `session_config` or re-expanding shell
+variables. Custom builders implementing
+{class}`~tmuxp.workspace.builder.protocol.WorkspaceBuilderProtocol` from
+scratch still receive expanded dictionaries whenever `tmuxp load` drives them.
 
 ## Selecting a builder
 
@@ -153,9 +165,97 @@ wait for.
 See {class}`~tmuxp.workspace.options.PaneReadiness` and
 {class}`~tmuxp.workspace.options.WorkspaceBuilderOptions` for the parsing rules.
 
+(programmatic-builds)=
+
+## Building workspaces from Python
+
+For general Python tmux scripting, use [libtmux](https://libtmux.git-pull.com/)
+directly (see {doc}`/topics/library-vs-cli`). When your Python code already has
+a tmuxp workspace {class}`dict` or a snapshot from `freeze()`, pass it to
+`ClassicWorkspaceBuilder`:
+
+```python
+from libtmux.server import Server
+from tmuxp.workspace.builder import ClassicWorkspaceBuilder
+
+workspace = {
+    "session_name": "dev",
+    "windows": [
+        {
+            "window_name": "editor",
+            "layout": "main-vertical",
+            "panes": [
+                "vim",
+                {"shell_command": ["git status", "pytest -q"]},
+                "pane",
+            ],
+        },
+        {"window_name": "scratch"},
+    ],
+}
+
+server = Server()
+builder = ClassicWorkspaceBuilder(session_config=workspace, server=server)
+builder.build()
+```
+
+Snapshots from `freeze()` and `inline()` pass straight into
+`ClassicWorkspaceBuilder` without calling `expand()`:
+
+```python
+from libtmux.server import Server
+from tmuxp.workspace.builder import ClassicWorkspaceBuilder
+from tmuxp.workspace.freezer import freeze
+
+server = Server()
+source = server.sessions.get(session_name="dev", default=None)
+if source is not None:
+    snapshot = freeze(source)
+    source.kill()
+    builder = ClassicWorkspaceBuilder(session_config=snapshot, server=server)
+    builder.build()
+```
+
+When a workspace dictionary relies on `~` or `${VAR}` expansion, relative
+`start_directory` paths, or `shell_command_before`, `start_directory`, and
+`suppress_history` inheritance across session, window, and pane scopes, run
+`expand()` and `trickle()` (and optionally
+{func}`~tmuxp.workspace.validation.validate_schema`) before building:
+
+```python
+import copy
+
+from libtmux.server import Server
+from tmuxp.workspace import loader, validation
+from tmuxp.workspace.builder import ClassicWorkspaceBuilder
+
+raw_workspace = {
+    "session_name": "hydrated",
+    "start_directory": "~",
+    "shell_command_before": ["pwd"],
+    "windows": [
+        {
+            "window_name": "shell",
+            "panes": ["ls"],
+        },
+    ],
+}
+
+validation.validate_schema(raw_workspace)
+hydrated = loader.trickle(loader.expand(copy.deepcopy(raw_workspace)))
+
+server = Server()
+builder = ClassicWorkspaceBuilder(session_config=hydrated, server=server)
+builder.build()
+```
+
 ## Testing a builder
 
-Resolve, construct, and build against a real tmux server fixture:
+Resolve, construct, and build against a real tmux server fixture. Subclasses of
+`ClassicWorkspaceBuilder` accept shorthand `panes` directly; builders written
+from scratch against `WorkspaceBuilderProtocol` can pass their test dictionary
+through `loader.expand()` and `loader.trickle()` to match what `tmuxp load`
+supplies:
 
 ```python
 from tmuxp.workspace import loader
@@ -163,12 +263,14 @@ from tmuxp.workspace.builder import registry
 
 
 def test_custom_builder(server):
-    config = loader.expand(
-        {
-            "session_name": "demo",
-            "workspace_builder": "my_tmuxp_builders.builders:CustomBuilder",
-            "windows": [{"window_name": "main", "panes": [{"shell_command": []}]}],
-        },
+    config = loader.trickle(
+        loader.expand(
+            {
+                "session_name": "demo",
+                "workspace_builder": "my_tmuxp_builders.builders:CustomBuilder",
+                "windows": [{"window_name": "main", "panes": ["echo ready"]}],
+            },
+        ),
     )
     builder_cls = registry.resolve_builder_class(config)
     builder = builder_cls(session_config=config, server=server)

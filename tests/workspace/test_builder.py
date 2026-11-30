@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import copy
 import functools
 import logging
 import os
 import pathlib
+import sys
 import textwrap
 import time
 import typing as t
@@ -26,7 +28,7 @@ from tests.fixtures import utils as test_utils
 from tmuxp import exc
 from tmuxp._internal.config_reader import ConfigReader
 from tmuxp.cli.load import load_plugins
-from tmuxp.workspace import loader
+from tmuxp.workspace import freezer, loader
 from tmuxp.workspace.builder import WorkspaceBuilder, classic as builder_classic
 from tmuxp.workspace.builder.classic import _wait_for_pane_ready
 
@@ -127,18 +129,12 @@ def test_focus_pane_index(session: Session) -> None:
         nonlocal p
         p = w.active_pane
         assert p is not None
-        pane_path_actual = p.pane_current_path
-        return (
-            pane_path_actual is not None and pane_path in pane_path_actual
-        ) or pane_path_actual == pane_path
+        return p.pane_current_path == pane_path
 
     assert retry_until(f_check)
 
     assert p is not None
-    pane_path_actual = p.pane_current_path
-    assert (
-        pane_path_actual is not None and pane_path in pane_path_actual
-    ) or pane_path_actual == pane_path
+    assert p.pane_current_path == pane_path
 
     proc = session.cmd("show-option", "-gv", "base-index")
     base_index = int(proc.stdout[0])
@@ -153,10 +149,7 @@ def test_focus_pane_index(session: Session) -> None:
         nonlocal p
         p = window3.active_pane
         assert p is not None
-        pane_path_actual = p.pane_current_path
-        return (
-            pane_path_actual is not None and pane_path in pane_path_actual
-        ) or pane_path_actual == pane_path
+        return p.pane_current_path == pane_path
 
     assert retry_until(f_check_again)
 
@@ -676,10 +669,7 @@ def test_pane_order(session: Session) -> None:
 
             def f(pane_path: str, p: Pane) -> bool:
                 p.refresh()
-                pane_path_actual = p.pane_current_path
-                return (
-                    pane_path_actual is not None and pane_path in pane_path_actual
-                ) or pane_path_actual == pane_path
+                return p.pane_current_path == pane_path
 
             f_ = functools.partial(f, pane_path=pane_path, p=p)
 
@@ -1944,26 +1934,419 @@ def test_issue_980_shell_command_string_entries_do_not_crash(
     server: Server,
     tmp_path: pathlib.Path,
 ) -> None:
-    """Regression test for #980: shell_command entries may be strings, not dicts."""
-    yaml = textwrap.dedent(
+    """WorkspaceBuilder builds unexpanded string entries in shell_command lists."""
+    yaml_text = textwrap.dedent(
         """
         session_name: issue_980
         windows:
-          - window_name: zsh
+          - window_name: shell_list
             panes:
               - shell_command:
-                  - zsh
+                  - printf '__ISSUE_980__\\n'
         """
     ).lstrip()
 
-    f = tmp_path / "issue_980.yaml"
-    f.write_text(yaml, encoding="utf-8")
+    workspace_file = tmp_path / "issue_980.yaml"
+    workspace_file.write_text(yaml_text, encoding="utf-8")
 
-    workspace = ConfigReader._from_file(f)
-    workspace = loader.expand(workspace)
-    workspace = loader.trickle(workspace)
+    workspace = ConfigReader._from_file(workspace_file)
+    builder = WorkspaceBuilder(session_config=workspace, server=server)
+    builder.build()
+    try:
+        assert builder.session.name == "issue_980"
+        pane = builder.session.windows[0].panes[0]
+        assert retry_until(lambda: "__ISSUE_980__" in "\n".join(pane.capture_pane()))
+    finally:
+        builder.session.kill()
+
+
+def test_issue_980_freeze_roundtrip_without_expand(
+    server: Server,
+    tmp_path: pathlib.Path,
+) -> None:
+    """WorkspaceBuilder rebuilds freeze() and inline(freeze()) dicts directly."""
+    dir_a = tmp_path / "dir_a"
+    dir_b = tmp_path / "dir_b"
+    dir_a.mkdir()
+    dir_b.mkdir()
+
+    python_bin = tmp_path / "python"
+    python_bin.symlink_to(sys.executable)
+    hold_cmd = f"{python_bin} -c 'import time; time.sleep(30)'"
+
+    source_session = server.new_session(
+        session_name="issue_980_roundtrip",
+        window_name="idle",
+        start_directory=str(tmp_path),
+    )
+    idle_pane = source_session.windows[0].panes[0]
+    idle_pane.send_keys(hold_cmd)
+
+    work_window = source_session.new_window(
+        window_name="work",
+        start_directory=str(dir_a),
+        attach=False,
+    )
+    pane_a = work_window.active_pane
+    assert pane_a is not None
+    pane_b = work_window.split(start_directory=str(dir_b), attach=False)
+    pane_a.send_keys(hold_cmd)
+    pane_b.send_keys(hold_cmd)
+
+    def _panes_ready() -> bool:
+        for p in (idle_pane, pane_a, pane_b):
+            p.refresh()
+        return (
+            (idle_pane.pane_current_command or "").endswith("python")
+            and (pane_a.pane_current_command or "").endswith("python")
+            and (pane_b.pane_current_command or "").endswith("python")
+            and pane_a.pane_current_path == str(dir_a)
+            and pane_b.pane_current_path == str(dir_b)
+        )
+
+    assert retry_until(_panes_ready)
+
+    frozen = freezer.freeze(source_session)
+    inlined = freezer.inline(copy.deepcopy(frozen))
+    source_session.kill()
+
+    assert frozen["windows"][0]["panes"] == ["pane"]
+    assert frozen["windows"][1]["panes"] == [
+        {"shell_command": [f"cd {dir_a}"], "focus": "true"},
+        {"shell_command": [f"cd {dir_b}"]},
+    ]
+    assert inlined["windows"][0]["panes"] == ["pane"]
+    assert inlined["windows"][1]["panes"] == [
+        {"shell_command": f"cd {dir_a}", "focus": "true"},
+        f"cd {dir_b}",
+    ]
+
+    for candidate in (frozen, inlined):
+        snapshot = copy.deepcopy(candidate)
+        builder = WorkspaceBuilder(session_config=candidate, server=server)
+        builder.build()
+        try:
+            assert candidate == snapshot
+            assert [w.window_name for w in builder.session.windows] == ["idle", "work"]
+            assert len(builder.session.windows[0].panes) == 1
+            rebuilt_work_panes = builder.session.windows[1].panes
+            assert len(rebuilt_work_panes) == 2
+
+            def _dirs_restored(panes: list[Pane] = rebuilt_work_panes) -> bool:
+                for p in panes:
+                    p.refresh()
+                return {p.pane_current_path for p in panes} == {
+                    str(dir_a),
+                    str(dir_b),
+                }
+
+            assert retry_until(_dirs_restored)
+        finally:
+            builder.session.kill()
+
+
+def test_builder_normalizes_unexpanded_pane_and_shell_command_shorthands(
+    server: Server,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """WorkspaceBuilder normalizes shorthands without mutating or re-expanding."""
+    monkeypatch.setenv("TMUXP_RAW", "HOST_EXPANDED")
+    pane_dir = tmp_path / "pane_dir"
+    pane_dir.mkdir()
+    normalized_pane = builder_classic._normalize_pane_config(
+        {"start_directory": pane_dir, "focus": True},
+    )
+    assert normalized_pane == {
+        "start_directory": pane_dir,
+        "focus": True,
+        "shell_command": [],
+    }
+    inlined_cmd_pane = freezer.inline(
+        {"shell_command": [{"cmd": "echo inlined", "enter": False}]},
+    )
+    assert inlined_cmd_pane == {"cmd": "echo inlined", "enter": False}
+    assert builder_classic._normalize_pane_config(inlined_cmd_pane) == {
+        "shell_command": [{"cmd": "echo inlined", "enter": False}],
+    }
+    assert builder_classic._normalize_pane_config(
+        {"cmd": "echo mixed", "enter": False, "focus": True},
+    ) == {
+        "focus": True,
+        "shell_command": [{"cmd": "echo mixed", "enter": False}],
+    }
+    assert builder_classic._normalize_pane_config({"shell_command": {}}) == {
+        "shell_command": [],
+    }
+
+    normalize_calls = 0
+    orig_normalize = builder_classic._normalize_window_panes
+
+    def _counting_normalize(
+        raw_panes: list[builder_classic._RawPaneConfig] | None,
+    ) -> list[builder_classic._NormalizedPaneConfig]:
+        nonlocal normalize_calls
+        normalize_calls += 1
+        return orig_normalize(raw_panes)
+
+    monkeypatch.setattr(
+        builder_classic,
+        "_normalize_window_panes",
+        _counting_normalize,
+    )
+
+    workspace = {
+        "session_name": "unexpanded_shorthands",
+        "windows": [
+            {
+                "window_name": "cmd_shorthands",
+                "layout": "tiled",
+                "panes": [
+                    {"shell_command": ["printf '__LIST__:%s\\n' '$TMUXP_RAW'"]},
+                    {"shell_command": "printf '__STR__\\n'"},
+                    {"shell_command": {"cmd": "printf '__DICT__\\n'"}},
+                ],
+            },
+            {
+                "window_name": "pane_shorthands",
+                "layout": "tiled",
+                "panes": [
+                    None,
+                    "blank",
+                    "pane",
+                    "printf '__PANE_STR__\\n'",
+                    ["printf '__PANE_LIST__\\n'"],
+                    {"start_directory": pane_dir, "focus": True},
+                ],
+            },
+            {
+                "window_name": "missing_panes",
+            },
+            {
+                "window_name": "empty_panes",
+                "panes": [],
+            },
+        ],
+    }
+    snapshot = copy.deepcopy(workspace)
+    events: list[dict[str, t.Any]] = []
+
+    builder = WorkspaceBuilder(
+        session_config=workspace,
+        server=server,
+        on_build_event=events.append,
+    )
+    builder.build()
+    try:
+        assert workspace == snapshot
+        assert normalize_calls == len(workspace["windows"])
+        session_created = next(e for e in events if e["event"] == "session_created")
+        assert session_created["session_pane_total"] == 11
+        window_totals = {
+            e["name"]: e["pane_total"] for e in events if e["event"] == "window_started"
+        }
+        assert window_totals == {
+            "cmd_shorthands": 3,
+            "pane_shorthands": 6,
+            "missing_panes": 1,
+            "empty_panes": 1,
+        }
+        cmd_panes = builder.session.windows[0].panes
+        pane_shorthand_window = builder.session.windows[1]
+        shorthand_panes = pane_shorthand_window.panes
+        assert len(cmd_panes) == 3
+        assert len(shorthand_panes) == 6
+        assert pane_shorthand_window.active_pane == shorthand_panes[5]
+        assert len(builder.session.windows[2].panes) == 1
+        assert len(builder.session.windows[3].panes) == 1
+
+        direct_window_cfg: dict[str, t.Any] = {
+            "window_name": "direct_iter",
+            "panes": [{"shell_command": ["true"]}],
+        }
+        direct_snapshot = copy.deepcopy(direct_window_cfg)
+        yielded = list(
+            builder.iter_create_panes(builder.session.windows[3], direct_window_cfg),
+        )
+        assert len(yielded) == 1
+        _, yielded_pane_cfg = yielded[0]
+        assert yielded_pane_cfg == {"shell_command": [{"cmd": "true"}]}
+        yielded_pane_cfg["shell_command"].append({"cmd": "mutated"})
+        assert direct_window_cfg == direct_snapshot
+
+        def _pane_has_marker(target_pane: Pane, marker: str) -> bool:
+            return marker in "\n".join(target_pane.capture_pane())
+
+        expected_markers = (
+            (cmd_panes[0], "__LIST__:$TMUXP_RAW"),
+            (cmd_panes[1], "__STR__"),
+            (cmd_panes[2], "__DICT__"),
+            (shorthand_panes[3], "__PANE_STR__"),
+            (shorthand_panes[4], "__PANE_LIST__"),
+        )
+        for target_pane, marker in expected_markers:
+            assert retry_until(
+                functools.partial(_pane_has_marker, target_pane, marker),
+            )
+        assert retry_until(
+            lambda: shorthand_panes[5].pane_current_path == str(pane_dir),
+        )
+    finally:
+        builder.session.kill()
+
+
+def test_cli_load_workspace_with_empty_panes_list(
+    server: Server,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``tmuxp load`` opens a 1-pane blank window when YAML sets ``panes: []``."""
+    from tmuxp.cli.load import load_workspace
+
+    monkeypatch.delenv("TMUX", raising=False)
+    workspace_file = tmp_path / "empty_panes.yaml"
+    workspace_file.write_text(
+        "session_name: empty_panes_cli\n"
+        "shell_command_before:\n"
+        "  cmd: printf '__BEFORE__\\n'\n"
+        "windows:\n"
+        "  - window_name: empty_list\n"
+        "    panes: []\n"
+        "  - window_name: bare_null\n"
+        "    panes:\n"
+        "  - window_name: single_cmd_dict\n"
+        "    panes:\n"
+        "      - shell_command:\n"
+        "          cmd: printf '__SINGLE_DICT__\\n'\n"
+        "          enter: true\n",
+        encoding="utf-8",
+    )
+
+    loaded_session = load_workspace(
+        workspace_file,
+        socket_name=server.socket_name,
+        detached=True,
+    )
+    assert loaded_session is not None
+    try:
+        assert loaded_session.name == "empty_panes_cli"
+        assert [w.name for w in loaded_session.windows] == [
+            "empty_list",
+            "bare_null",
+            "single_cmd_dict",
+        ]
+
+        def _has_marker(target: Pane, marker: str) -> bool:
+            return marker in "\n".join(target.capture_pane())
+
+        for idx in (0, 1, 2):
+            assert len(loaded_session.windows[idx].panes) == 1
+            pane = loaded_session.windows[idx].panes[0]
+            assert retry_until(functools.partial(_has_marker, pane, "__BEFORE__"))
+        dict_pane = loaded_session.windows[2].panes[0]
+        assert retry_until(
+            functools.partial(_has_marker, dict_pane, "__SINGLE_DICT__"),
+        )
+    finally:
+        loaded_session.kill()
+
+
+@pytest.mark.parametrize(
+    ("session_name", "panes_value", "expected_exc", "match"),
+    [
+        (
+            "invalid_panes_value",
+            123,
+            TypeError,
+            r"panes must be list or None, got int",
+        ),
+        (
+            "invalid_pane_entry",
+            [123],
+            TypeError,
+            r"pane configuration must be str, list, dict, or None, got int",
+        ),
+        (
+            "invalid_cmd_value",
+            [{"shell_command": 123}],
+            TypeError,
+            r"shell_command must be str, list, dict, or None, got int",
+        ),
+        (
+            "invalid_cmd_entry",
+            [{"shell_command": [123]}],
+            TypeError,
+            r"shell_command entries must be str or dict, got int",
+        ),
+        (
+            "missing_cmd_in_dict",
+            [{"shell_command": {"enter": False}}],
+            ValueError,
+            r"shell_command dict entries must include a 'cmd' key",
+        ),
+        (
+            "empty_cmd_dict_in_list",
+            [{"shell_command": [{}]}],
+            ValueError,
+            r"shell_command dict entries must include a 'cmd' key",
+        ),
+        (
+            "missing_cmd_in_list",
+            [{"shell_command": [{"enter": False}]}],
+            ValueError,
+            r"shell_command dict entries must include a 'cmd' key",
+        ),
+        (
+            "non_str_cmd_in_list",
+            [{"shell_command": [{"cmd": 123}]}],
+            TypeError,
+            r"shell_command 'cmd' must be str, got int",
+        ),
+        (
+            "non_str_cmd_in_dict",
+            [{"shell_command": {"cmd": 123}}],
+            TypeError,
+            r"shell_command 'cmd' must be str, got int",
+        ),
+        (
+            "non_str_cmd_in_pane_dict",
+            [{"cmd": 123}],
+            TypeError,
+            r"shell_command 'cmd' must be str, got int",
+        ),
+    ],
+)
+def test_builder_rejects_invalid_pane_and_shell_command_types(
+    server: Server,
+    tmp_path: pathlib.Path,
+    session_name: str,
+    panes_value: (
+        int
+        | list[int]
+        | list[dict[str, int | dict[str, int] | list[int | dict[str, int | bool]]]]
+    ),
+    expected_exc: type[Exception],
+    match: str,
+) -> None:
+    """WorkspaceBuilder validates panes and commands before creating a session."""
+    marker_file = tmp_path / f"{session_name}.ran"
+    workspace = {
+        "session_name": session_name,
+        "before_script": f"touch '{marker_file}'",
+        "windows": [
+            {
+                "window_name": "main",
+                "panes": panes_value,
+            },
+        ],
+    }
 
     builder = WorkspaceBuilder(session_config=workspace, server=server)
+    with pytest.raises(expected_exc, match=match):
+        builder.build()
 
-    builder.build()  # should not crash
-    assert builder.session.name == "issue_980"
+    assert builder._session is None
+    with pytest.raises(exc.SessionMissingWorkspaceException):
+        _ = builder.session
+    assert not server.has_session(session_name)
+    assert not marker_file.exists()

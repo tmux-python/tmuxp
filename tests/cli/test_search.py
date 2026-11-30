@@ -396,6 +396,39 @@ def test_extract_workspace_fields_pane_shell_command_dict(
     assert "npm start" in fields["panes"]
 
 
+def test_extract_workspace_fields_null_panes_and_command_mappings(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Extract pane commands when panes are null/empty or use command mappings."""
+    workspace = tmp_path / "shorthands.yaml"
+    workspace.write_text(
+        "session_name: shorthands\n"
+        "windows:\n"
+        "  - window_name: null-panes\n"
+        "    panes:\n"
+        "  - window_name: empty-panes\n"
+        "    panes: []\n"
+        "  - window_name: mappings\n"
+        "    panes:\n"
+        "      - blank\n"
+        "      - shell_command:\n"
+        "          cmd: ./deploy.sh --dry-run\n"
+        "          enter: false\n"
+        "      - shell_command:\n"
+        "          - cmd: pytest -q\n"
+        "      - [git status, git diff]\n",
+        encoding="utf-8",
+    )
+
+    fields = extract_workspace_fields(workspace)
+    assert fields["windows"] == ["null-panes", "empty-panes", "mappings"]
+    assert "./deploy.sh --dry-run" in fields["panes"]
+    assert "pytest -q" in fields["panes"]
+    assert "git status" in fields["panes"]
+    assert "git diff" in fields["panes"]
+    assert "blank" not in fields["panes"]
+
+
 def test_extract_workspace_fields_missing_session_name(tmp_path: pathlib.Path) -> None:
     """Handle workspace without session_name."""
     workspace = tmp_path / "test.yaml"

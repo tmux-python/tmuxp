@@ -255,6 +255,48 @@ def _get_workspace_info(
     return result
 
 
+class _PaneCommandPreviewDict(t.TypedDict, total=False):
+    cmd: str
+
+
+_PanePreviewItem: t.TypeAlias = str | _PaneCommandPreviewDict | None
+
+
+class _PanePreviewDict(t.TypedDict, total=False):
+    cmd: str
+    shell_command: _PanePreviewItem | list[_PanePreviewItem]
+
+
+def _first_pane_command(
+    pane: str | list[_PanePreviewItem] | _PanePreviewDict | None,
+) -> str:
+    """Extract the first command string from a raw pane mapping or shorthand."""
+    if isinstance(pane, str):
+        return "" if pane in ("blank", "pane") else pane
+    if isinstance(pane, list):
+        for item in pane:
+            if isinstance(item, str) and item not in ("blank", "pane"):
+                return item
+            if isinstance(item, dict) and isinstance(item.get("cmd"), str):
+                return item["cmd"]
+        return ""
+    if isinstance(pane, dict):
+        if "cmd" in pane and "shell_command" not in pane:
+            return pane["cmd"] if isinstance(pane["cmd"], str) else ""
+        cmds = pane.get("shell_command")
+        if isinstance(cmds, str):
+            return "" if cmds in ("blank", "pane") else cmds
+        if isinstance(cmds, dict):
+            return cmds["cmd"] if isinstance(cmds.get("cmd"), str) else ""
+        if isinstance(cmds, list):
+            for item in cmds:
+                if isinstance(item, str) and item not in ("blank", "pane"):
+                    return item
+                if isinstance(item, dict) and isinstance(item.get("cmd"), str):
+                    return item["cmd"]
+    return ""
+
+
 def _render_config_tree(config: dict[str, t.Any], colors: Colors) -> list[str]:
     """Render config windows/panes as tree lines for human output.
 
@@ -288,7 +330,8 @@ def _render_config_tree(config: dict[str, t.Any], colors: Colors) -> list[str]:
     True
     """
     lines: list[str] = []
-    windows = config.get("windows", [])
+    raw_windows = config.get("windows")
+    windows = raw_windows if isinstance(raw_windows, list) else []
 
     for i, window in enumerate(windows):
         if not isinstance(window, dict):
@@ -305,24 +348,13 @@ def _render_config_tree(config: dict[str, t.Any], colors: Colors) -> list[str]:
         lines.append(f"{prefix}{colors.info(window_name)}{colors.muted(layout_info)}")
 
         # Panes
-        panes = window.get("panes", [])
+        raw_panes = window.get("panes")
+        panes = raw_panes if isinstance(raw_panes, list) else []
         for j, pane in enumerate(panes):
             is_last_pane = j == len(panes) - 1
             pane_prefix = "└── " if is_last_pane else "├── "
 
-            # Get pane command summary
-            if isinstance(pane, dict):
-                cmds = pane.get("shell_command", [])
-                if isinstance(cmds, str):
-                    cmd_str = cmds
-                elif isinstance(cmds, list) and cmds:
-                    cmd_str = str(cmds[0])
-                else:
-                    cmd_str = ""
-            elif isinstance(pane, str):
-                cmd_str = pane
-            else:
-                cmd_str = ""
+            cmd_str = _first_pane_command(pane)
 
             # Truncate long commands
             if len(cmd_str) > 40:

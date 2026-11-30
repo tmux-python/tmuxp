@@ -744,3 +744,39 @@ def test_ls_tree_shows_global_workspace_dirs(
     assert "Global workspace directories:" in output
     assert "Legacy: ~/.tmuxp" in output
     assert "active" in output
+
+
+def test_ls_tree_handles_null_panes_and_command_mappings(
+    isolated_home: pathlib.Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """``tmuxp ls --tree --full`` handles ``panes: null`` and command mappings."""
+    tmuxp_dir = isolated_home / ".tmuxp"
+    tmuxp_dir.mkdir(parents=True)
+    (tmuxp_dir / "shorthands.yaml").write_text(
+        "session_name: shorthands\n"
+        "windows:\n"
+        "  - window_name: null-panes\n"
+        "    panes:\n"
+        "  - window_name: empty-panes\n"
+        "    panes: []\n"
+        "  - window_name: mappings\n"
+        "    panes:\n"
+        "      - shell_command:\n"
+        "          cmd: ./deploy.sh --dry-run\n"
+        "          enter: false\n"
+        "      - shell_command:\n"
+        "          - cmd: pytest -q\n"
+        "      - [git status, git diff]\n",
+        encoding="utf-8",
+    )
+
+    with contextlib.suppress(SystemExit):
+        cli.cli(["--color=never", "ls", "--tree", "--full"])
+
+    output = capsys.readouterr().out
+    assert "null-panes" in output
+    assert "empty-panes" in output
+    assert "pane 0: ./deploy.sh --dry-run" in output
+    assert "pane 1: pytest -q" in output
+    assert "pane 2: git status" in output
