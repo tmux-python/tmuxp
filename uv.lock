@@ -2,7 +2,8 @@ version = 1
 revision = 5
 requires-python = ">=3.11, <4.0"
 resolution-markers = [
-    "python_full_version >= '3.11.5'",
+    "python_full_version >= '3.12'",
+    "python_full_version >= '3.11.5' and python_full_version < '3.12'",
     "python_full_version < '3.11.5'",
 ]
 
@@ -15,6 +16,7 @@ gp-furo-theme = false
 gp-libs = false
 gp-sphinx = false
 libtmux = false
+libvt = false
 ruff = false
 sphinx-autodoc-api-style = false
 sphinx-autodoc-argparse = false
@@ -810,6 +812,72 @@ wheels = [
 ]
 
 [[package]]
+name = "libvt"
+version = "0.0.1a15"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/07/d7/62295ef467070f836bf482a97f8fbd4c1c822e996433446cc6c3e9dbbbe9/libvt-0.0.1a15.tar.gz", hash = "sha256:632463423e0f4a2c38e059b227b9c27a4129b9cc00abea9c86806bc0f1e9c16b", size = 2089092, upload-time = "2026-12-20T03:37:09.702Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/cd/58/946c2facd3a3a954200d9afc025249d0dd8ebae6000b56e05e7e9f87a450/libvt-0.0.1a15-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:348cf8374c60259e05e57295a7ac28b94a45a70d8bdc80723d6dd732bd1eb715", size = 403934, upload-time = "2026-12-20T03:36:10.662Z" },
+    { url = "https://files.pythonhosted.org/packages/4c/db/7b299bf7c7ecb657d7b203b9a59716247b94b06a20ad4457a952579953ad/libvt-0.0.1a15-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:6779076c72a4bd05ccfce4cf021d200bf5cefd014b711599b31d004eaf6a5afa", size = 400243, upload-time = "2026-12-20T03:36:12.05Z" },
+    { url = "https://files.pythonhosted.org/packages/d0/f3/6b54ec389b4491ebfc7dcfc5e2277c9a19fa5f33cc89ab2ee74a16d575f8/libvt-0.0.1a15-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:005873cd97e110329000735950ad51d409877fffae2b887bf4e2790066a2a34b", size = 416305, upload-time = "2026-12-20T03:36:13.156Z" },
+    { url = "https://files.pythonhosted.org/packages/21/68/c1e7a811e482aa8a321651ad609577e022c990403914c0336febeb3e473d/libvt-0.0.1a15-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:a9c12f7abe428b0f60c388e9878b8a8b1847889f1a1f43a2fa3c51993651549d", size = 416584, upload-time = "2026-12-20T03:36:14.215Z" },
+    { url = "https://files.pythonhosted.org/packages/7f/49/a70898b1430c6bc35e7db668a8f922a3d0f13878274a6a06bf6f65b27ad1/libvt-0.0.1a15-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:e149198cba0c80c88052eb1b0e93b84af263b4963226136457e2ebd65f1fc1f5", size = 417411, upload-time = "2026-12-20T03:36:15.518Z" },
+    { url = "https://files.pythonhosted.org/packages/63/34/fa70d8f9bb517504fa22b40f44dca2a630516c557b1c331f77aaf2d733fe/libvt-0.0.1a15-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:161f2d08e3f47d7810df3e69b537adfee835faca698c7b8defe0d3cbd07d46c9", size = 417796, upload-time = "2026-12-20T03:36:16.663Z" },
+    { url = "https://files.pythonhosted.org/packages/30/84/aa6b8161a6029c6350b917b609d04c4c5901329f3ef3b8a85be384ffb3f3/libvt-0.0.1a15-cp312-cp312-win_amd64.whl", hash = "sha256:af1663ea71842ba3384e435ee189f46b63840eb8c6577a47b5bc13399b64a76e", size = 476014, upload-time = "2026-12-20T03:36:18.108Z" },
+    { url = "https://files.pythonhosted.org/packages/18/38/95586d5875f108e96bed547bbb33a814f6f5339390c4f5c9094a46a6720f/libvt-0.0.1a15-cp312-cp312-win_arm64.whl", hash = "sha256:a77d862ec790cdf7a05a3c67b5b5ea505ea3a9191b1ae252bd23958a3d65100c", size = 464063, upload-time = "2026-12-20T03:36:19.182Z" },
+    { url = "https://files.pythonhosted.org/packages/e5/0a/5c4556da5114ff75f4efcfa29520ce746bde1593e0731456f217021d56c2/libvt-0.0.1a15-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:5fdcb89db60402d2a66e06beb13a39aa1932687d6ce37ad1017b06fc43d25147", size = 404372, upload-time = "2026-12-20T03:36:20.67Z" },
+    { url = "https://files.pythonhosted.org/packages/d8/cd/47c8d5cf35b3ac77cc386ab1b6e2e28344fc21710fd3c88e48930ccc0592/libvt-0.0.1a15-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:1dad32142df3ac7f53b72fb5ed515b33900815edccbdaeb67ccfb8cee7d37fcd", size = 400566, upload-time = "2026-12-20T03:36:22.058Z" },
+    { url = "https://files.pythonhosted.org/packages/fe/5e/006a62556e7b694886ece3026dd67bb6b3e1bf18ae7d9079c8cd6e516b22/libvt-0.0.1a15-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:0f12383d7a83da20c3373164af9e7754fe9ca59f448a673701b842872929c487", size = 416862, upload-time = "2026-12-20T03:36:23.123Z" },
+    { url = "https://files.pythonhosted.org/packages/9a/f3/79b1a78db44576571c7dbcceb3218c0fcfd43544fb447ad3460fc69db92c/libvt-0.0.1a15-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:43c89e78b2a3a36343f50d06956046019e0f69f62c21fcb05bc253563e403b03", size = 417031, upload-time = "2026-12-20T03:36:24.264Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/00/da62209713e490ac40889cd176c0ff349cf35276a55d17371914deea8c2b/libvt-0.0.1a15-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:2a039491d330edd21b2a688e1629b3d1cf6a130ebedfcd2b602f9473246a0400", size = 418025, upload-time = "2026-12-20T03:36:25.377Z" },
+    { url = "https://files.pythonhosted.org/packages/b0/51/c20af06673c9ec74ce722810c1901777aadb841b1cb19d5a6426f910ea6c/libvt-0.0.1a15-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:a737cebbeec6864b4d28ff689ff1aee8fc1bb0047fc1387d31e5d25b8ed23c9a", size = 418266, upload-time = "2026-12-20T03:36:26.548Z" },
+    { url = "https://files.pythonhosted.org/packages/6a/98/c0e812c224b6bf28abf8ca09961aeaf353a4cfc367a4cc3341252d1c328c/libvt-0.0.1a15-cp313-cp313-win_amd64.whl", hash = "sha256:020c0170e14e8e1bdeb428da34dde7b3666500ff2cb692e33cbf95334de1034f", size = 476585, upload-time = "2026-12-20T03:36:27.64Z" },
+    { url = "https://files.pythonhosted.org/packages/ac/40/32346221b191502994338c1c8e67eab3c3358532be718cb381dc16e524b5/libvt-0.0.1a15-cp313-cp313-win_arm64.whl", hash = "sha256:ef5b3d3f1943db74995a29e5230150c187914ad78cec4ebd02005437acfc7de2", size = 464640, upload-time = "2026-12-20T03:36:28.854Z" },
+    { url = "https://files.pythonhosted.org/packages/b4/72/6e5d93acbd6242081ba9b7089a14ffd86d0d7ba7820db3710074a5bee3e9/libvt-0.0.1a15-cp314-cp314-macosx_10_15_x86_64.whl", hash = "sha256:185daf3edcb05c4a05ce62765689b45886e76f83ff346a8ac5674af51645c9e0", size = 404579, upload-time = "2026-12-20T03:36:29.931Z" },
+    { url = "https://files.pythonhosted.org/packages/16/af/27438b078a6a7c6eb0bd9ad1034f01a22e0afa6b02918e22ab55a86388d3/libvt-0.0.1a15-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:a23552ed0380ba836808f661d62ed4396662510ec7ea4a4fab39839f9159f7e1", size = 400628, upload-time = "2026-12-20T03:36:31.009Z" },
+    { url = "https://files.pythonhosted.org/packages/b6/4c/b5671a287b046841c64e8550e6ae2082a5e5d4fe754c6e24385636dbbb9e/libvt-0.0.1a15-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:77342c3e1b8f879b5abec7445fb30ed2f7942e330bc596967815672f06de24c0", size = 417210, upload-time = "2026-12-20T03:36:32.244Z" },
+    { url = "https://files.pythonhosted.org/packages/d3/ad/5d4fe1195bce7bbc68426e78024c47072c7ed42b1c3940d224b8ee1b6295/libvt-0.0.1a15-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:f222f971c2d52e76f25e97de3a9118cf7a6c95868ffdb941ac3a46f5e7383acc", size = 417139, upload-time = "2026-12-20T03:36:33.471Z" },
+    { url = "https://files.pythonhosted.org/packages/20/e8/cbda0435ee723cd476059ba091d58288dede0ba2f4a226cf54e54870b576/libvt-0.0.1a15-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:3a19f2bb5fc5d8c41b40e0edb02ec18edc9e200ed02c70a661b1b5646a65f7d0", size = 418438, upload-time = "2026-12-20T03:36:34.515Z" },
+    { url = "https://files.pythonhosted.org/packages/2c/d3/43d6c5ca174d2630af31fbe99ce3cb9e38f897c8ad1529cd5cd5fefdee63/libvt-0.0.1a15-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:2a75bccaf162dc89031b5580b4e491fd29cbbabac3b63a8f736ee7b6c259f917", size = 418423, upload-time = "2026-12-20T03:36:35.706Z" },
+    { url = "https://files.pythonhosted.org/packages/59/57/7fb128dfaedadbba74a034f5d54b455911175e75076d06d9983784e53bdc/libvt-0.0.1a15-cp314-cp314-win_amd64.whl", hash = "sha256:ac635a7cdbdd0c8cf07d01bd950cb2a71bf0fc6ae174b50d25893925c872915a", size = 480915, upload-time = "2026-12-20T03:36:36.82Z" },
+    { url = "https://files.pythonhosted.org/packages/67/87/bbc24cc50d04907ce8ae0322cabc9f7876d98c584b4c918ff6476fe272f5/libvt-0.0.1a15-cp314-cp314-win_arm64.whl", hash = "sha256:5c4d0723516b4c81f1f04c86d2982b9b23f066fa863c45862632200bd6c12ac2", size = 468682, upload-time = "2026-12-20T03:36:38.243Z" },
+    { url = "https://files.pythonhosted.org/packages/3f/b8/e3fd625a26bc58d6a181516f31525c4048174a79c88915fb4e463e3e1c7c/libvt-0.0.1a15-cp314-cp314t-macosx_10_15_x86_64.whl", hash = "sha256:c5ae9cbdea48fc841e4c882927ca1b282739d7a3554799ef3f620f3838d944c1", size = 407556, upload-time = "2026-12-20T03:36:39.469Z" },
+    { url = "https://files.pythonhosted.org/packages/a7/65/7f2894c32377dffc017a3a399413f923beaed97106605f7032e238ae632b/libvt-0.0.1a15-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:5a30112e55561b97328947d28b4fc78a7d2810451dc41804ac0991e879b82c9a", size = 403493, upload-time = "2026-12-20T03:36:40.881Z" },
+    { url = "https://files.pythonhosted.org/packages/67/2d/f1a2eb37c21c9b51b6f7593e61ce22dfcd22207e50a615cd793690eeba65/libvt-0.0.1a15-cp314-cp314t-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:b287ca2544457ed61de0d79dc2df82f6e817331c783e43fab122625662f79b2a", size = 421044, upload-time = "2026-12-20T03:36:42.045Z" },
+    { url = "https://files.pythonhosted.org/packages/b5/f4/fdc0cfdf1730b71c2f4291660f79507cedf0e94360968da48407e5db9d99/libvt-0.0.1a15-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:cee8c8d54f6e2fce2848ce1bb982a4e6b90808f037ca633a4393756fdac820db", size = 420426, upload-time = "2026-12-20T03:36:43.436Z" },
+    { url = "https://files.pythonhosted.org/packages/fa/3e/6632b40f2ae12e97c2a75ab915ff6d70cdc66e47335cffec9a534cce5391/libvt-0.0.1a15-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:7e2abbc07ba54b8846af57602b09431c6e280933ee15de4d08df58edf0e9a84f", size = 422208, upload-time = "2026-12-20T03:36:44.565Z" },
+    { url = "https://files.pythonhosted.org/packages/17/4e/d421f619c71f536e7f85cf8832929de431a6158a87c04888b7870303c767/libvt-0.0.1a15-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:a5f42de9f4ef340052a33ba96e65a5487363dd7be1272d74574b4dfc8e9187a7", size = 421651, upload-time = "2026-12-20T03:36:45.81Z" },
+    { url = "https://files.pythonhosted.org/packages/22/5b/2843b5a4d678a16f360c6528b80d2fa9f5996a826b9a26963a6f42df698e/libvt-0.0.1a15-cp314-cp314t-win_amd64.whl", hash = "sha256:ab13d711a84565832865bc07101566c314f7e4c67675e9701c5ca13d347df524", size = 483654, upload-time = "2026-12-20T03:36:47.315Z" },
+    { url = "https://files.pythonhosted.org/packages/c5/9b/4e5cd659e1c1a9f35f0e1dee2aa8b323850eddd32922b038bcd2a2326dce/libvt-0.0.1a15-cp314-cp314t-win_arm64.whl", hash = "sha256:316281b4d86027b0f5ef9e9b90c4debe6e4ed54c61ec5daecde6168db9b627f0", size = 471757, upload-time = "2026-12-20T03:36:48.519Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/bb/2fd7a580c3b9a479f75352e0daf3fd1db202737714b11b81ba774fb2dcfa/libvt-0.0.1a15-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:1db706970b7a9faaaafc06505159afd819dc7269b8e4c1ab3e9ced6645e711ac", size = 404601, upload-time = "2026-12-20T03:36:49.707Z" },
+    { url = "https://files.pythonhosted.org/packages/e1/e0/4c10d1be909a9a93f650f7472c1472dc94dd7fdadff79da2fb5192fbaf20/libvt-0.0.1a15-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:7037336f8550be2a430bbfbc043f08c823fe032353d6dd1b01bc7bae8aa4d5c1", size = 400644, upload-time = "2026-12-20T03:36:50.782Z" },
+    { url = "https://files.pythonhosted.org/packages/0b/84/f29a364ee1358c612e1bdf09bf531581b08fa25ae437ad2e08fce080faa5/libvt-0.0.1a15-cp315-cp315-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:c96a9df9a37b6545da742fdab1e41f41fac7ba5ab0b4257d61e1492e389dd5d7", size = 417226, upload-time = "2026-12-20T03:36:51.843Z" },
+    { url = "https://files.pythonhosted.org/packages/e4/68/effb55b0389aeee0bd433c517251c2582a2cb09b99912be418d77ccfb65c/libvt-0.0.1a15-cp315-cp315-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:740de03b3b05122d43a53287d21e002e87731e75a0f839cacc9ebec110469c09", size = 417162, upload-time = "2026-12-20T03:36:52.864Z" },
+    { url = "https://files.pythonhosted.org/packages/45/9f/a70c3ab2af3c27e61b4b44897820c2802ae9daff9536fd16a4a1e776c3ce/libvt-0.0.1a15-cp315-cp315-musllinux_1_2_aarch64.whl", hash = "sha256:5eaa306ad36995de9441b3a0132d83d07eded2d9039384563e3f162f0339d042", size = 418449, upload-time = "2026-12-20T03:36:53.963Z" },
+    { url = "https://files.pythonhosted.org/packages/02/b8/deca9fb2cbffaa6070cd63801ec341b719c6b35f8b733b9798e50d317a89/libvt-0.0.1a15-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:fe294d1c26e4b1efedd4bde16dd441329c2ecf57460f02167cde2f65e955ee71", size = 418444, upload-time = "2026-12-20T03:36:55.031Z" },
+    { url = "https://files.pythonhosted.org/packages/58/af/c1a9fda0bae0b8454768c152d1f238b4ad54759f453017b84d56626a552c/libvt-0.0.1a15-cp315-cp315-win_amd64.whl", hash = "sha256:f958a7ffd108ed50af460b76acb001a7ebf485742138a43c96dfd18111769d37", size = 480876, upload-time = "2026-12-20T03:36:56.124Z" },
+    { url = "https://files.pythonhosted.org/packages/81/59/9dbf999fc17bf9a1969ef1ff86c3a433857a0aaa4cee35fbcb87432821eb/libvt-0.0.1a15-cp315-cp315-win_arm64.whl", hash = "sha256:be8ad6d2eb2e80c6e8aa8a2921e4ce16e150d7bf6bbbcfad9a766c36dc7bd904", size = 468686, upload-time = "2026-12-20T03:36:57.297Z" },
+    { url = "https://files.pythonhosted.org/packages/d9/b5/292a229c58204f16e462b4259173a11aeb3bc7fc9d759f0b754bb77df751/libvt-0.0.1a15-cp315-cp315t-macosx_10_15_x86_64.whl", hash = "sha256:c71fc9948e0823f9f62e85310510592a6455f3ab10df0f06b6f229181f1c03a8", size = 406568, upload-time = "2026-12-20T03:36:58.564Z" },
+    { url = "https://files.pythonhosted.org/packages/17/e3/c0b589740414ecff8bf1d1ce7ed83122eb1a4f1c82d450e8f4fa5db06837/libvt-0.0.1a15-cp315-cp315t-macosx_11_0_arm64.whl", hash = "sha256:132230777b47678b831d63781a540ecaa24497e528bd0425baffacc10267e8e5", size = 403072, upload-time = "2026-12-20T03:36:59.762Z" },
+    { url = "https://files.pythonhosted.org/packages/1f/33/1db31ca9ee6d31b661c1c5bb169c7e44f938f3427ba1fe274f6a9ce64345/libvt-0.0.1a15-cp315-cp315t-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:f5cd1bcfca7fa68ca11aaeecd1954585d03497efa633651a20588f175185dcae", size = 420683, upload-time = "2026-12-20T03:37:01.158Z" },
+    { url = "https://files.pythonhosted.org/packages/79/50/7fba848fd254cfc0be629332d24af11e2c72106b2817623e018fd2563ea6/libvt-0.0.1a15-cp315-cp315t-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:ddbc6779d51e5fc2f696c6245492ac9551a5b09d9b419b8350e60ae8373969c2", size = 419802, upload-time = "2026-12-20T03:37:02.511Z" },
+    { url = "https://files.pythonhosted.org/packages/04/b6/81f809962e6332f9188ad9d7b296a4a5d0f16b13b73f584e3aee73697906/libvt-0.0.1a15-cp315-cp315t-musllinux_1_2_aarch64.whl", hash = "sha256:758dcff5b745915e29e8db13bc090487d66d0fd60206b4f17d509d691d6f61f7", size = 421711, upload-time = "2026-12-20T03:37:03.66Z" },
+    { url = "https://files.pythonhosted.org/packages/bc/ae/4becd03bebb63eee9784a20eea270a7079260ebb0e6b6a1b6aee02ef270f/libvt-0.0.1a15-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:381cca76a27c37cda2176ee7fa775185bd086c1994c26544b3dd2444858de66a", size = 421087, upload-time = "2026-12-20T03:37:04.79Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/2a/b430ffec63e0b77a122be28e5eaadb50476223f8e4809540b8a7de8cb4f8/libvt-0.0.1a15-cp315-cp315t-win_amd64.whl", hash = "sha256:bcb35d2410248757af110cf8ebd314937c5bdfe55dc652b925591961f7f7382d", size = 483610, upload-time = "2026-12-20T03:37:05.818Z" },
+    { url = "https://files.pythonhosted.org/packages/45/29/9b17838d45af53f3347ef1aeac33e2e5c117b62ad9d1edfa380352ba697d/libvt-0.0.1a15-cp315-cp315t-win_arm64.whl", hash = "sha256:7e3dcec2cb73f381915239c424e25fef3e6c94c329d02a2897bbab4db5633ccb", size = 471703, upload-time = "2026-12-20T03:37:07.111Z" },
+    { url = "https://files.pythonhosted.org/packages/eb/6a/204e99009eadc5a430bad0e913f4734362a41a56c5884288ee7eaa0bcab4/libvt-0.0.1a15-py3-none-any.whl", hash = "sha256:91ff3e9487f6f06611a41ccbdc66a8e175b19b0f570c09407106c2185bb3677e", size = 329560, upload-time = "2026-12-20T03:37:08.386Z" },
+]
+
+[package.optional-dependencies]
+pytest = [
+    { name = "pytest" },
+]
+syrupy = [
+    { name = "pytest" },
+    { name = "syrupy" },
+]
+
+[[package]]
 name = "linkify-it-py"
 version = "2.2.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1374,7 +1442,8 @@ name = "soupsieve"
 version = "4.1.5"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.11.5'",
+    "python_full_version >= '3.12'",
+    "python_full_version >= '3.11.5' and python_full_version < '3.12'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/6a/1a/6be7f2948e3451db491bda7a8aaa4838d93c41953a3bc450ddba343b2038/soupsieve-4.1.5.tar.gz", hash = "sha256:ecf116ecab8a6e45683751760e7b0808a830695ee0323ccb297bb25cb2f40646", size = 193121, upload-time = "2026-12-12T18:35:43.733Z" }
 wheels = [
@@ -1719,6 +1788,18 @@ wheels = [
 ]
 
 [[package]]
+name = "syrupy"
+version = "7.0.4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pytest" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4c/a9/515be2da46399aadc6d87b4564fa8060f0e81f37b1a89cc6dff85610d14d/syrupy-7.0.4.tar.gz", hash = "sha256:c800567e58860075a8b1da7743f5eb2f711edb3cf55895207cb897c3948b792a", size = 126385, upload-time = "2026-12-06T15:36:14.555Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ae/8a/45acb0af2a16a8028d017d9c225ba5a38721d8621b6c5ab1331a6b8b1822/syrupy-7.0.4-py3-none-any.whl", hash = "sha256:c64bb3fab57ba4f2b1d2f0453648fa4e0be423b092582398f8cdf41557bf21af", size = 70301, upload-time = "2026-12-06T15:36:12.953Z" },
+]
+
+[[package]]
 name = "tmuxp"
 version = "1.84.0"
 source = { editable = "." }
@@ -1741,6 +1822,7 @@ dev = [
     { name = "gp-libs" },
     { name = "gp-sphinx" },
     { name = "ipython" },
+    { name = "libvt", extra = ["pytest", "syrupy"], marker = "python_full_version >= '3.12'" },
     { name = "ptpython" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -1754,6 +1836,7 @@ dev = [
     { name = "sphinx-autodoc-argparse" },
     { name = "sphinx-gp-highlighting" },
     { name = "sphinx-gp-mermaid" },
+    { name = "syrupy", marker = "python_full_version >= '3.12'" },
     { name = "ty" },
     { name = "types-docutils" },
     { name = "types-pygments" },
@@ -1778,10 +1861,12 @@ lint = [
 ]
 testing = [
     { name = "gp-libs" },
+    { name = "libvt", extra = ["pytest", "syrupy"], marker = "python_full_version >= '3.12'" },
     { name = "pytest" },
     { name = "pytest-mock" },
     { name = "pytest-rerunfailures" },
     { name = "pytest-watcher" },
+    { name = "syrupy", marker = "python_full_version >= '3.12'" },
 ]
 
 [package.metadata]
@@ -1804,6 +1889,7 @@ dev = [
     { name = "gp-libs", specifier = ">=0.0.19" },
     { name = "gp-sphinx", specifier = "==0.1.0a42" },
     { name = "ipython" },
+    { name = "libvt", extras = ["pytest", "syrupy"], marker = "python_full_version >= '3.12'", specifier = ">=0.0.1a4,<0.1" },
     { name = "ptpython" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -1817,6 +1903,7 @@ dev = [
     { name = "sphinx-autodoc-argparse", specifier = "==0.1.0a42" },
     { name = "sphinx-gp-highlighting", specifier = "==0.1.0a42" },
     { name = "sphinx-gp-mermaid", specifier = "==0.1.0a42" },
+    { name = "syrupy", marker = "python_full_version >= '3.12'", specifier = ">=7.0.3" },
     { name = "ty", specifier = "==1.5.0" },
     { name = "types-docutils" },
     { name = "types-pygments" },
@@ -1841,10 +1928,12 @@ lint = [
 ]
 testing = [
     { name = "gp-libs", specifier = ">=0.0.19" },
+    { name = "libvt", extras = ["pytest", "syrupy"], marker = "python_full_version >= '3.12'", specifier = ">=0.0.1a4,<0.1" },
     { name = "pytest" },
     { name = "pytest-mock" },
     { name = "pytest-rerunfailures" },
     { name = "pytest-watcher" },
+    { name = "syrupy", marker = "python_full_version >= '3.12'", specifier = ">=7.0.3" },
 ]
 
 [[package]]
