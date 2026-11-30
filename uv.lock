@@ -3,7 +3,8 @@ revision = 5
 requires-python = ">=3.11, <4.0"
 resolution-markers = [
     "python_full_version >= '3.15'",
-    "python_full_version >= '3.11.5' and python_full_version < '3.15'",
+    "python_full_version >= '3.12' and python_full_version < '3.15'",
+    "python_full_version >= '3.11.5' and python_full_version < '3.12'",
     "python_full_version < '3.11.5'",
 ]
 
@@ -16,6 +17,7 @@ gp-furo-theme = false
 gp-libs = false
 gp-sphinx = false
 libtmux = false
+libvt = false
 sphinx-autodoc-api-style = false
 sphinx-autodoc-argparse = false
 sphinx-autodoc-docutils = false
@@ -810,6 +812,24 @@ wheels = [
 ]
 
 [[package]]
+name = "libvt"
+version = "0.0.1a4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/2f/e3/2aef4116c9773807fa09e5bc716a18a2d449e3ae5c4c5767b1b524021330/libvt-0.0.1a4.tar.gz", hash = "sha256:35c879576ca71e65d55d246e62e212fe910fc4918ed0ba1783c713617fccabde", size = 355784, upload-time = "2026-11-29T22:17:39.524Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0f/3e/94566d78ca6923f4d8a8de31b64bfff9c9bc716c51e6a1ebd1f496d883bb/libvt-0.0.1a4-py3-none-any.whl", hash = "sha256:ede0a8484b3d617d8dd75f22ab3e0f479d1086ae5beebd63c68c77223f42ce90", size = 217260, upload-time = "2026-11-29T22:17:38.109Z" },
+]
+
+[package.optional-dependencies]
+pytest = [
+    { name = "pytest" },
+]
+syrupy = [
+    { name = "pytest" },
+    { name = "syrupy" },
+]
+
+[[package]]
 name = "linkify-it-py"
 version = "2.2.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1375,7 +1395,8 @@ version = "4.1.3"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.15'",
-    "python_full_version >= '3.11.5' and python_full_version < '3.15'",
+    "python_full_version >= '3.12' and python_full_version < '3.15'",
+    "python_full_version >= '3.11.5' and python_full_version < '3.12'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/82/77/d59ca6aa338bdd8d880234d15b7c466cb176e44502899a9df81ba2e13cd0/soupsieve-4.1.3.tar.gz", hash = "sha256:13f70186c8f40bf8d0ff7bbab09a18fb149600b465269207b5e5b588f55fda08", size = 181564, upload-time = "2026-11-20T12:58:27.613Z" }
 wheels = [
@@ -1720,6 +1741,18 @@ wheels = [
 ]
 
 [[package]]
+name = "syrupy"
+version = "7.0.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pytest" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/99/01/37beb5207de6b94d65feadb611b8b52c535d5de3f090e6775c0da5324072/syrupy-7.0.3.tar.gz", hash = "sha256:91f8b02111c3094a9a6a7eb80b6807f35a298f9d3c3d3cbf27d4e2c4c3ff8b1e", size = 123374, upload-time = "2026-11-21T16:07:03.001Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/98/e0/83f27009f6c99a6b61d99c2d311cab080f43917bdad5d0bf974edf754b70/syrupy-7.0.3-py3-none-any.whl", hash = "sha256:020b4688b46887accb7365fdef7983e6a157f1e6984d1e00571d3d40cfebce51", size = 69112, upload-time = "2026-11-21T16:07:01.582Z" },
+]
+
+[[package]]
 name = "tmuxp"
 version = "1.84.0"
 source = { editable = "." }
@@ -1742,6 +1775,7 @@ dev = [
     { name = "gp-libs" },
     { name = "gp-sphinx" },
     { name = "ipython" },
+    { name = "libvt", extra = ["pytest", "syrupy"], marker = "python_full_version >= '3.12'" },
     { name = "ptpython" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -1755,6 +1789,7 @@ dev = [
     { name = "sphinx-autodoc-argparse" },
     { name = "sphinx-gp-highlighting" },
     { name = "sphinx-gp-mermaid" },
+    { name = "syrupy", marker = "python_full_version >= '3.12'" },
     { name = "ty" },
     { name = "types-docutils" },
     { name = "types-pygments" },
@@ -1779,10 +1814,12 @@ lint = [
 ]
 testing = [
     { name = "gp-libs" },
+    { name = "libvt", extra = ["pytest", "syrupy"], marker = "python_full_version >= '3.12'" },
     { name = "pytest" },
     { name = "pytest-mock" },
     { name = "pytest-rerunfailures" },
     { name = "pytest-watcher" },
+    { name = "syrupy", marker = "python_full_version >= '3.12'" },
 ]
 
 [package.metadata]
@@ -1805,6 +1842,7 @@ dev = [
     { name = "gp-libs", specifier = ">=0.0.19" },
     { name = "gp-sphinx", specifier = "==0.1.0a39" },
     { name = "ipython" },
+    { name = "libvt", extras = ["pytest", "syrupy"], marker = "python_full_version >= '3.12'", specifier = ">=0.0.1a4,<0.1" },
     { name = "ptpython" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -1818,6 +1856,7 @@ dev = [
     { name = "sphinx-autodoc-argparse", specifier = "==0.1.0a39" },
     { name = "sphinx-gp-highlighting", specifier = "==0.1.0a39" },
     { name = "sphinx-gp-mermaid", specifier = "==0.1.0a39" },
+    { name = "syrupy", marker = "python_full_version >= '3.12'", specifier = ">=7.0.3" },
     { name = "ty", specifier = "==0.0.113" },
     { name = "types-docutils" },
     { name = "types-pygments" },
@@ -1842,10 +1881,12 @@ lint = [
 ]
 testing = [
     { name = "gp-libs", specifier = ">=0.0.19" },
+    { name = "libvt", extras = ["pytest", "syrupy"], marker = "python_full_version >= '3.12'", specifier = ">=0.0.1a4,<0.1" },
     { name = "pytest" },
     { name = "pytest-mock" },
     { name = "pytest-rerunfailures" },
     { name = "pytest-watcher" },
+    { name = "syrupy", marker = "python_full_version >= '3.12'", specifier = ">=7.0.3" },
 ]
 
 [[package]]
