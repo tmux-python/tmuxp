@@ -71,6 +71,8 @@ dev = [
   "pytest-rerunfailures",
   "pytest-mock",
   "pytest-watcher",
+  "libvt[pytest,syrupy]>=0.0.1a4,<0.1; python_version >= '3.12'",
+  "syrupy>=7.0.3; python_version >= '3.12'",
   # Coverage
   "codecov",
   "coverage",
@@ -103,6 +105,8 @@ testing = [
   "pytest-rerunfailures",
   "pytest-mock",
   "pytest-watcher",
+  "libvt[pytest,syrupy]>=0.0.1a4,<0.1; python_version >= '3.12'",
+  "syrupy>=7.0.3; python_version >= '3.12'",
 ]
 coverage =[
   "codecov",
@@ -142,6 +146,7 @@ gp-libs = false
 gp-furo-theme = false
 gp-sphinx = false
 libtmux = false
+libvt = false
 sphinx-autodoc-api-style = false
 sphinx-autodoc-argparse = false
 sphinx-autodoc-docutils = false
@@ -187,6 +192,10 @@ exclude_lines = [
 
 [tool.ty.environment]
 python-version = "3.11"
+
+[tool.ty.analysis]
+# libvt and syrupy are Python 3.12+ test dependencies, absent in Python 3.11 environments
+allowed-unresolved-imports = ["libvt", "libvt.**", "syrupy", "syrupy.**"]
 
 [tool.ty.src]
 include = ["src", "tests", "docs", ".github/scripts", "conftest.py"]
