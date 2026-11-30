@@ -50,6 +50,28 @@ raised `KeyError(0)` in the IPython parser. CI now checks the CLI, documentation
 extensions, tests and build helpers with ty.
 ([#1120](https://github.com/tmux-python/tmuxp/pull/1120))
 
+### What's new
+
+#### Default omitted or `null` `windows` to a single blank window (#1117, #1116)
+
+Workspace files omitting `windows` (when no custom `workspace_builder` is
+configured), leaving `windows:` empty (`null`), or listing bare `-` (`null`)
+window entries now open with a single blank window and pane in
+{ref}`tmuxp load <cli-load>` instead of raising {exc}`KeyError` or
+{exc}`TypeError`, inheriting session-level `start_directory`,
+`suppress_history`, and `shell_command_before`. Custom `workspace_builder`
+configurations omitting `windows` load without injecting synthetic `windows`,
+and {ref}`tmuxp ls <cli-ls>` `--tree --full` renders bare `-` window entries as
+`window <index>`.
+
+When calling {class}`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder`
+directly from Python, omitted or `None` `windows` likewise build a single blank
+window without mutating `session_config`, while preserving an explicit
+`windows: []` list; {func}`~tmuxp.workspace.loader.trickle` leaves `"windows"`
+absent when a custom `workspace_builder` omits `windows`. Invalid `windows`
+types raise `TypeError` before creating a tmux session. See {ref}`migration`
+for details.
+
 ### Fixes
 
 #### Shorthand panes and commands in workspaces and builder (#1115, #1012)

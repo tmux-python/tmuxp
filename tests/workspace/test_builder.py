@@ -2350,3 +2350,138 @@ def test_builder_rejects_invalid_pane_and_shell_command_types(
         _ = builder.session
     assert not server.has_session(session_name)
     assert not marker_file.exists()
+
+
+def test_builder_builds_omitted_null_and_dash_windows(
+    server: Server,
+    tmp_path: pathlib.Path,
+) -> None:
+    """WorkspaceBuilder builds omitted, null, and bare-dash windows unmutated."""
+    work_dir = tmp_path / "work"
+    work_dir.mkdir()
+
+    omitted: dict[str, t.Any] = {
+        "session_name": "builder_omitted_windows",
+        "start_directory": str(work_dir),
+    }
+    omitted_snapshot = copy.deepcopy(omitted)
+    events: list[dict[str, t.Any]] = []
+    builder = WorkspaceBuilder(
+        session_config=omitted,
+        server=server,
+        on_build_event=events.append,
+    )
+    builder.build()
+    try:
+        assert omitted == omitted_snapshot
+        assert len(builder.session.windows) == 1
+        assert len(builder.session.windows[0].panes) == 1
+        pane = builder.session.windows[0].panes[0]
+
+        def _pane_in_work_dir() -> bool:
+            pane.refresh()
+            return pane.pane_current_path == str(work_dir)
+
+        assert retry_until(_pane_in_work_dir)
+        session_created = next(e for e in events if e["event"] == "session_created")
+        assert session_created["window_total"] == 1
+        assert session_created["session_pane_total"] == 1
+    finally:
+        builder.session.kill()
+
+    for name, raw_windows, expected_count in (
+        ("builder_null_windows", None, 1),
+        ("builder_dash_windows", [None, None], 2),
+    ):
+        cfg: dict[str, t.Any] = {"session_name": name, "windows": raw_windows}
+        snapshot = copy.deepcopy(cfg)
+        b = WorkspaceBuilder(session_config=cfg, server=server)
+        b.build()
+        try:
+            assert cfg == snapshot
+            assert len(b.session.windows) == expected_count
+            assert all(len(w.panes) == 1 for w in b.session.windows)
+        finally:
+            b.session.kill()
+
+    empty_cfg: dict[str, t.Any] = {
+        "session_name": "builder_empty_windows",
+        "windows": [],
+    }
+    empty_snapshot = copy.deepcopy(empty_cfg)
+    empty_events: list[dict[str, t.Any]] = []
+    empty_builder = WorkspaceBuilder(
+        session_config=empty_cfg,
+        server=server,
+        on_build_event=empty_events.append,
+    )
+    empty_builder.build()
+    try:
+        assert empty_cfg == empty_snapshot
+        empty_created = next(e for e in empty_events if e["event"] == "session_created")
+        assert empty_created["window_total"] == 0
+        assert empty_created["session_pane_total"] == 0
+    finally:
+        empty_builder.session.kill()
+
+    base_session = server.new_session(
+        session_name="builder_append_session_dir",
+        start_directory=str(tmp_path),
+    )
+    try:
+        append_cfg: dict[str, t.Any] = {
+            "session_name": "builder_append_session_dir",
+            "start_directory": str(work_dir),
+            "windows": [{"window_name": "split_dir", "panes": ["pane", "pane"]}],
+        }
+        append_builder = WorkspaceBuilder(session_config=append_cfg, server=server)
+        append_builder.build(session=base_session, append=True)
+        split_window = base_session.windows[-1]
+        assert len(split_window.panes) == 2
+
+        def _both_panes_in_work_dir() -> bool:
+            for p in split_window.panes:
+                p.refresh()
+            return all(p.pane_current_path == str(work_dir) for p in split_window.panes)
+
+        assert retry_until(_both_panes_in_work_dir)
+    finally:
+        base_session.kill()
+
+
+@pytest.mark.parametrize(
+    ("session_name", "windows_value", "match"),
+    [
+        (
+            "invalid_windows_int",
+            123,
+            r"windows must be list or None, got int",
+        ),
+        (
+            "invalid_window_entry_int",
+            [123],
+            r"window configuration must be dict or None, got int",
+        ),
+    ],
+)
+def test_builder_rejects_invalid_windows_types(
+    server: Server,
+    tmp_path: pathlib.Path,
+    session_name: str,
+    windows_value: int | list[int],
+    match: str,
+) -> None:
+    """WorkspaceBuilder validates windows before session creation or scripts."""
+    marker_file = tmp_path / f"{session_name}.ran"
+    workspace: dict[str, t.Any] = {
+        "session_name": session_name,
+        "before_script": f"touch '{marker_file}'",
+        "windows": windows_value,
+    }
+    builder = WorkspaceBuilder(session_config=workspace, server=server)
+    with pytest.raises(TypeError, match=match):
+        builder.build()
+
+    assert builder._session is None
+    assert not server.has_session(session_name)
+    assert not marker_file.exists()

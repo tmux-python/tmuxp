@@ -14,6 +14,7 @@ import libtmux.exc
 import pytest
 from libtmux.server import Server
 from libtmux.session import Session
+from libtmux.test.retry import retry_until
 
 from tests.constants import FIXTURE_PATH
 from tests.fixtures import utils as test_utils
@@ -989,3 +990,114 @@ def test_load_masks_home_in_spinner_message(monkeypatch: pytest.MonkeyPatch) -> 
 
     assert "~/work/project/.tmuxp.yaml" in message
     assert "/home/testuser" not in message
+
+
+def test_load_minimal_windowless_workspace_and_append(
+    server: Server,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``tmuxp load`` builds 1-line and starter windowless workspaces and appends."""
+    monkeypatch.delenv("TMUX", raising=False)
+    ws_blank = tmp_path / "blank.yaml"
+    ws_blank.write_text("session_name: blank-windows\n", encoding="utf-8")
+
+    ws_starter = tmp_path / "starter.yaml"
+    ws_starter.write_text(
+        "session_name: ignored-on-append\n"
+        "shell_command_before: printf '__WINDOWLESS_STARTER__\\n'\n",
+        encoding="utf-8",
+    )
+
+    session = load_workspace(
+        ws_blank,
+        socket_name=server.socket_name,
+        detached=True,
+        no_progress=True,
+    )
+    assert isinstance(session, Session)
+    assert session.name == "blank-windows"
+    assert len(session.windows) == 1
+    assert len(session.windows[0].panes) == 1
+
+    initial_pane_id = session.windows[0].panes[0].pane_id
+    assert initial_pane_id is not None
+    monkeypatch.setenv("TMUX", f"/tmp/tmux-test/{server.socket_name},123,0")
+    monkeypatch.setenv("TMUX_PANE", initial_pane_id)
+
+    appended = load_workspace(
+        ws_starter,
+        socket_name=server.socket_name,
+        append=True,
+        detached=False,
+        no_progress=True,
+    )
+    assert isinstance(appended, Session)
+    assert len(appended.windows) == 2
+    pane = appended.windows[1].panes[0]
+    assert retry_until(
+        lambda: "__WINDOWLESS_STARTER__" in "\n".join(pane.capture_pane()),
+    )
+
+
+def test_load_custom_workspace_builder_without_windows(
+    server: Server,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Custom workspace_builder without windows receives config unmutated."""
+    monkeypatch.delenv("TMUX", raising=False)
+    builders_dir = tmp_path / "builders"
+    builders_dir.mkdir()
+    (builders_dir / "windowless_custom_builder.py").write_text(
+        "from __future__ import annotations\n"
+        "import typing as t\n"
+        "if t.TYPE_CHECKING:\n"
+        "    from libtmux.server import Server\n"
+        "    from libtmux.session import Session\n"
+        "class WindowlessCustomBuilder:\n"
+        "    def __init__(\n"
+        "        self,\n"
+        "        session_config: dict[str, t.Any],\n"
+        "        server: Server,\n"
+        "        **_: object,\n"
+        "    ) -> None:\n"
+        "        assert 'windows' not in session_config\n"
+        "        self.session_config = session_config\n"
+        "        self.server = server\n"
+        "        self.plugins: list[object] = []\n"
+        "        self._session: Session | None = None\n"
+        "    @property\n"
+        "    def session(self) -> Session:\n"
+        "        assert self._session is not None\n"
+        "        return self._session\n"
+        "    def session_exists(self, session_name: str) -> bool:\n"
+        "        return self.server.has_session(session_name)\n"
+        "    def build(\n"
+        "        self,\n"
+        "        session: Session | None = None,\n"
+        "        append: bool = False,\n"
+        "    ) -> None:\n"
+        "        name = self.session_config['session_name']\n"
+        "        self._session = session or self.server.new_session(\n"
+        "            session_name=name,\n"
+        "        )\n",
+        encoding="utf-8",
+    )
+    ws = tmp_path / "custom.yaml"
+    ws.write_text(
+        "session_name: custom-no-windows\n"
+        "workspace_builder: windowless_custom_builder:WindowlessCustomBuilder\n"
+        "workspace_builder_paths:\n"
+        "  - builders\n",
+        encoding="utf-8",
+    )
+
+    session = load_workspace(
+        ws,
+        socket_name=server.socket_name,
+        detached=True,
+        no_progress=True,
+    )
+    assert isinstance(session, Session)
+    assert session.name == "custom-no-windows"

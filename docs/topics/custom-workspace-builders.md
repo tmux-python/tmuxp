@@ -32,14 +32,18 @@ If you only want to set these keys in a workspace file, see
    and progress callbacks.
 
 When called directly from Python, `ClassicWorkspaceBuilder` also accepts
-unexpanded window `panes` and pane `shell_command` shorthands (including
+omitted or `None` `windows` (defaulting to one blank window while preserving an
+explicit `windows: []` list) alongside unexpanded window `panes` and pane
+`shell_command` shorthands (including
 {func}`~tmuxp.workspace.freezer.freeze` and
 {func}`~tmuxp.workspace.freezer.inline` output). It validates and normalizes
-every window's `panes` before creating a tmux session or running
+`windows` and every window's `panes` before creating a tmux session or running
 `before_script`, without mutating `session_config` or re-expanding shell
 variables. Custom builders implementing
 {class}`~tmuxp.workspace.builder.protocol.WorkspaceBuilderProtocol` from
-scratch still receive expanded dictionaries whenever `tmuxp load` drives them.
+scratch receive expanded dictionaries from `tmuxp load`, and
+{func}`~tmuxp.workspace.loader.trickle` leaves `"windows"` absent when a custom
+`workspace_builder` omits `windows`.
 
 ## Selecting a builder
 

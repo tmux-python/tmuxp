@@ -780,3 +780,33 @@ def test_ls_tree_handles_null_panes_and_command_mappings(
     assert "pane 0: ./deploy.sh --dry-run" in output
     assert "pane 1: pytest -q" in output
     assert "pane 2: git status" in output
+
+
+def test_ls_tree_handles_omitted_null_and_dash_windows(
+    isolated_home: pathlib.Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """``tmuxp ls --tree`` renders omitted, null, and bare ``-`` window entries."""
+    tmuxp_dir = isolated_home / ".tmuxp"
+    tmuxp_dir.mkdir(parents=True)
+    (tmuxp_dir / "omitted.yaml").write_text(
+        "session_name: omitted-windows\n",
+        encoding="utf-8",
+    )
+    (tmuxp_dir / "null_windows.yaml").write_text(
+        "session_name: null-windows\nwindows:\n",
+        encoding="utf-8",
+    )
+    (tmuxp_dir / "nulls.yaml").write_text(
+        "session_name: null-and-dash\nwindows:\n  -\n  - 123\n  - window_name: logs\n",
+        encoding="utf-8",
+    )
+
+    with contextlib.suppress(SystemExit):
+        cli.cli(["--color=never", "ls", "--tree", "--full"])
+
+    output = capsys.readouterr().out
+    assert "omitted" in output
+    assert "null_windows" in output
+    assert "window 0" in output
+    assert "logs" in output

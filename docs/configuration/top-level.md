@@ -5,10 +5,10 @@
 
 Top-level keys describe the session as a whole — its name, where it starts,
 the tmux options it sets — and sit above the `windows` and `panes` that fill
-it. Only `session_name` is required; leave the rest out and a workspace with
-just a name and a list of windows loads fine. This page covers `session_name`
-and the keys for choosing a workspace builder. For the full set of session,
-window, and pane keys, work through {ref}`examples`.
+it. Only `session_name` is required; leave `windows` out and tmuxp opens the
+session with one blank window, or add a `windows` list to declare more. This
+page covers `session_name` and the keys for choosing a workspace builder. For
+the full set of session, window, and pane keys, work through {ref}`examples`.
 
 ## `session_name`
 

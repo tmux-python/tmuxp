@@ -157,6 +157,64 @@ windows:
 
 ````
 
+Omitting `windows` altogether or leaving `windows:` empty (`null`) opens the
+session with one blank window and one blank pane, inheriting session-level
+settings such as `start_directory` and `shell_command_before` (and bare `-`
+items inside `windows` likewise open blank windows):
+
+````{tab} YAML
+
+```yaml
+session_name: blank-windows
+```
+
+````
+
+````{tab} JSON
+
+```json
+{
+  "session_name": "blank-windows"
+}
+```
+
+````
+
+A project `.tmuxp.yaml` that only needs one shell in the project root with its
+environment and setup commands active can omit `windows` as well:
+
+````{tab} YAML
+
+```yaml
+session_name: my-api
+start_directory: ./
+before_script: uv sync
+shell_command_before: source .venv/bin/activate
+environment:
+  APP_ENV: development
+```
+
+````
+
+````{tab} JSON
+
+```json
+{
+  "session_name": "my-api",
+  "start_directory": "./",
+  "before_script": "uv sync",
+  "shell_command_before": "source .venv/bin/activate",
+  "environment": {
+    "APP_ENV": "development"
+  }
+}
+```
+
+````
+
+Include an explicit `windows:` list when sharing workspace files with strict
+cross-language workspace loaders that require at least one declared window.
+
 ## 2 panes
 
 :::{tmux-layout}

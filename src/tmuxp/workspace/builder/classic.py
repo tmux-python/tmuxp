@@ -297,6 +297,49 @@ def _normalize_window_panes(
     return [_normalize_pane_config(raw_pane) for raw_pane in raw_panes]
 
 
+class _RawWindowConfigDict(t.TypedDict, total=False):
+    window_name: str
+    window_index: int | str | None
+    start_directory: StrPath
+    window_shell: str
+    layout: str
+    focus: bool | str
+    options: dict[str, str | int | bool]
+    options_after: dict[str, str | int | bool]
+    environment: dict[str, str]
+    suppress_history: bool
+    panes: list[_RawPaneConfig] | None
+
+
+def _normalize_session_windows(
+    raw_windows: list[_RawWindowConfigDict | None] | None,
+) -> list[_RawWindowConfigDict]:
+    """Normalize ``session_config['windows']`` without mutating input.
+
+    Treats an omitted or ``None`` ``windows`` entry as a single blank window,
+    preserves an explicit empty list ``[]``, and replaces ``None`` list entries
+    with single-blank-pane window mappings.
+    """
+    if raw_windows is None:
+        return [{"panes": [{"shell_command": []}]}]
+    if not isinstance(raw_windows, list):
+        msg = f"windows must be list or None, got {type(raw_windows).__name__}"
+        raise TypeError(msg)
+    normalized: list[_RawWindowConfigDict] = []
+    for raw_window in raw_windows:
+        if raw_window is None:
+            normalized.append({"panes": [{"shell_command": []}]})
+        elif isinstance(raw_window, dict):
+            normalized.append(raw_window)
+        else:
+            msg = (
+                "window configuration must be dict or None, "
+                f"got {type(raw_window).__name__}"
+            )
+            raise TypeError(msg)
+    return normalized
+
+
 class ClassicWorkspaceBuilder:
     """Load workspace from workspace :class:`dict` object.
 
@@ -511,11 +554,12 @@ class ClassicWorkspaceBuilder:
 
     Notes
     -----
-    ``ClassicWorkspaceBuilder`` normalizes window ``panes`` and pane
-    ``shell_command`` shorthands (``None``, ``"blank"``, ``"pane"``, command
-    strings, command lists, single-string or mapping ``shell_command`` values,
-    and omitted or empty ``panes``) without mutating ``session_config`` or
-    expanding host shell variables (``~``, ``${VAR}``).
+    ``ClassicWorkspaceBuilder`` normalizes omitted or ``None`` ``windows``,
+    ``None`` window items, window ``panes``, and pane ``shell_command``
+    shorthands (``None``, ``"blank"``, ``"pane"``, command strings, command
+    lists, single-string or mapping ``shell_command`` values, and omitted or
+    empty ``panes``) without mutating ``session_config`` or expanding host shell
+    variables (``~``, ``${VAR}``).
 
     When loading a workspace file from disk, run the full loader pipeline
     before constructing ``ClassicWorkspaceBuilder``:
@@ -538,6 +582,7 @@ class ClassicWorkspaceBuilder:
     on_build_event: t.Callable[[dict[str, t.Any]], None] | None
     _builder_options: WorkspaceBuilderOptions
     _pane_readiness_wait: bool
+    _normalized_windows: list[_RawWindowConfigDict] | None
     _normalized_panes_by_window: dict[int, list[_NormalizedPaneConfig]]
 
     def __init__(
@@ -555,7 +600,8 @@ class ClassicWorkspaceBuilder:
         Parameters
         ----------
         session_config : dict
-            session config, includes a :class:`list` of ``windows``.
+            Session configuration mapping; ``windows`` may be a :class:`list`,
+            ``None``, or omitted (defaulting to one blank window).
 
         plugins : list
             plugins to be used for this session
@@ -609,6 +655,7 @@ class ClassicWorkspaceBuilder:
         # Safe default for direct iter_create_panes() use that bypasses build();
         # build() replaces this with the policy-resolved value.
         self._pane_readiness_wait = True
+        self._normalized_windows = None
         self._normalized_panes_by_window = {}
         self._session = None
 
@@ -649,8 +696,8 @@ class ClassicWorkspaceBuilder:
     def build(self, session: Session | None = None, append: bool = False) -> None:
         """Build tmux workspace in session.
 
-        Validates and normalizes all window ``panes`` and ``shell_command``
-        entries before creating a tmux session, invoking
+        Validates and normalizes ``windows``, window entries, ``panes``, and
+        ``shell_command`` entries before creating a tmux session, invoking
         ``before_workspace_builder`` plugin hooks, or running ``before_script``.
         Without ``session``, creates a new :class:`libtmux.Session` on
         ``self.server``. Leaves ``self.session_config`` unmutated.
@@ -668,8 +715,9 @@ class ClassicWorkspaceBuilder:
         tmuxp.exc.TmuxpException
             If both ``session`` and ``self.server`` are unset.
         TypeError
-            If ``panes``, a pane entry, ``shell_command``, a ``shell_command``
-            list entry, or ``"cmd"`` has an unsupported type.
+            If ``windows``, a window entry, ``panes``, a pane entry,
+            ``shell_command``, a ``shell_command`` list entry, or ``"cmd"`` has
+            an unsupported type.
         ValueError
             If a ``shell_command`` mapping omits ``"cmd"``.
         """
@@ -682,9 +730,12 @@ class ClassicWorkspaceBuilder:
                 msg,
             )
 
+        normalized_windows = _normalize_session_windows(
+            self.session_config.get("windows"),
+        )
         normalized_panes_by_window: dict[int, list[_NormalizedPaneConfig]] = {}
         session_pane_total = 0
-        for window_config in self.session_config["windows"]:
+        for window_config in normalized_windows:
             win_id = id(window_config)
             panes = normalized_panes_by_window.get(win_id)
             if panes is None:
@@ -728,7 +779,7 @@ class ClassicWorkspaceBuilder:
                 {
                     "event": "session_created",
                     "name": session.name,
-                    "window_total": len(self.session_config["windows"]),
+                    "window_total": len(normalized_windows),
                     "session_pane_total": session_pane_total,
                 }
             )
@@ -820,6 +871,7 @@ class ClassicWorkspaceBuilder:
             },
         )
 
+        self._normalized_windows = normalized_windows
         self._normalized_panes_by_window = normalized_panes_by_window
         try:
             for window, window_config in self.iter_create_windows(session, append):
@@ -849,6 +901,7 @@ class ClassicWorkspaceBuilder:
                 if self.on_build_event:
                     self.on_build_event({"event": "window_done"})
         finally:
+            self._normalized_windows = None
             self._normalized_panes_by_window = {}
 
         if focus:
@@ -865,11 +918,12 @@ class ClassicWorkspaceBuilder:
         session: Session,
         append: bool = False,
     ) -> Iterator[t.Any]:
-        """Create windows in ``session`` from ``self.session_config['windows']``.
+        """Create windows in ``session`` from ``self.session_config``.
 
-        Normalizes each window's ``panes`` without mutating ``window_config`` to
-        resolve initial ``start_directory``, ``shell``, ``environment``, and
-        pane counts, then applies window ``options``.
+        Normalizes ``windows`` and each window's ``panes`` without mutating
+        ``session_config`` or ``window_config`` to resolve initial
+        ``start_directory``, ``shell``, ``environment``, and pane counts, then
+        applies window ``options``.
 
         Parameters
         ----------
@@ -887,13 +941,19 @@ class ClassicWorkspaceBuilder:
         Raises
         ------
         TypeError
-            If ``panes``, a pane entry, ``shell_command``, a ``shell_command``
-            list entry, or ``"cmd"`` has an unsupported type.
+            If ``windows``, a window entry, ``panes``, a pane entry,
+            ``shell_command``, a ``shell_command`` list entry, or ``"cmd"`` has
+            an unsupported type.
         ValueError
             If a ``shell_command`` mapping omits ``"cmd"``.
         """
+        windows = (
+            self._normalized_windows
+            if self._normalized_windows is not None
+            else _normalize_session_windows(self.session_config.get("windows"))
+        )
         for window_iterator, window_config in enumerate(
-            self.session_config["windows"],
+            windows,
             start=1,
         ):
             panes = self._normalized_panes_by_window.get(id(window_config))
@@ -923,7 +983,10 @@ class ClassicWorkspaceBuilder:
                 w1 = session.active_window
                 w1.move_window("99")
 
-            start_directory = window_config.get("start_directory", None)
+            start_directory = window_config.get(
+                "start_directory",
+                self.session_config.get("start_directory"),
+            )
 
             # If the first pane specifies a start_directory, use that instead.
             if "start_directory" in panes[0]:
@@ -937,11 +1000,13 @@ class ClassicWorkspaceBuilder:
 
             environment = panes[0].get("environment", window_config.get("environment"))
 
+            raw_index = window_config.get("window_index")
+            window_index = "" if raw_index is None else str(raw_index)
             window = session.new_window(
                 window_name=window_name,
                 start_directory=start_directory,
                 attach=False,  # do not move to the new window
-                window_index=window_config.get("window_index", ""),
+                window_index=window_index,
                 window_shell=window_shell,
                 environment=environment,
             )
@@ -1034,7 +1099,10 @@ class ClassicWorkspaceBuilder:
                 pane_start_directory = (
                     pane_config["start_directory"]
                     if "start_directory" in pane_config
-                    else window_config.get("start_directory")
+                    else window_config.get(
+                        "start_directory",
+                        self.session_config.get("start_directory"),
+                    )
                 )
                 split_shell = (
                     pane_config["shell"]
