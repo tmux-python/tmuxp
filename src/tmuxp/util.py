@@ -24,6 +24,13 @@ if t.TYPE_CHECKING:
     class _BackendSupport(t.Protocol):
         MINIMUM: str
 
+        def require_commands(
+            self,
+            version: str,
+            arguments: list[str],
+            *,
+            repaired_break: bool = ...,
+        ) -> None: ...
         def require_version(self, version: str, minimum: str = ...) -> None: ...
         def server_version(self, server: Server) -> str: ...
 
@@ -45,7 +52,7 @@ def _require_backend() -> _BackendSupport:
         raise exc.LibtmuxCompatibilityError(message) from error
     if not all(
         callable(getattr(module, name, None))
-        for name in ("require_version", "server_version")
+        for name in ("require_version", "server_version", "require_commands")
     ) or not isinstance(getattr(module, "MINIMUM", None), str):
         raise exc.LibtmuxCompatibilityError(message)
     support = t.cast("_BackendSupport", module)

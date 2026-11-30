@@ -803,7 +803,7 @@ wheels = [
 [[package]]
 name = "libtmux"
 version = "0.70.0"
-source = { git = "https://github.com/tmux-python/libtmux.git?rev=a3fdff7ca174739af0e058ea3458be9f0f27e3ef#a3fdff7ca174739af0e058ea3458be9f0f27e3ef" }
+source = { git = "https://github.com/tmux-python/libtmux.git?rev=4a0369d802703f7c9d52de7eb10af8744e7445d7#4a0369d802703f7c9d52de7eb10af8744e7445d7" }
 
 [[package]]
 name = "linkify-it-py"
@@ -1783,7 +1783,7 @@ testing = [
 
 [package.metadata]
 requires-dist = [
-    { name = "libtmux", git = "https://github.com/tmux-python/libtmux.git?rev=a3fdff7ca174739af0e058ea3458be9f0f27e3ef" },
+    { name = "libtmux", git = "https://github.com/tmux-python/libtmux.git?rev=4a0369d802703f7c9d52de7eb10af8744e7445d7" },
     { name = "pyyaml", specifier = ">=6.0" },
 ]
 
