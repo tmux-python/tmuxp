@@ -72,6 +72,12 @@ def setup_logger(
     if not logger:  # if no logger exists, make one
         logger = logging.getLogger("tmuxp")
 
+    for handler in list(logger.handlers):
+        if isinstance(handler, logging.StreamHandler) and getattr(
+            handler.stream, "closed", False
+        ):
+            logger.removeHandler(handler)
+
     has_handlers = any(not isinstance(h, logging.NullHandler) for h in logger.handlers)
 
     if not has_handlers:  # setup logger handlers
