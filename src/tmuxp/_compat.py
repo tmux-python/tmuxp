@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import sys
+from typing import TypeVar
 
 logger = logging.getLogger(__name__)
 
@@ -10,7 +11,10 @@ PYMINOR = sys.version_info[1]
 PYPATCH = sys.version_info[2]
 
 
-def _identity(x: object) -> object:
+_T = TypeVar("_T")
+
+
+def _identity(x: _T) -> _T:
     """Return *x* unchanged — used as a no-op decorator.
 
     Examples

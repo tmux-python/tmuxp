@@ -40,7 +40,9 @@ logger = logging.getLogger(__name__)
 
 
 @contextlib.contextmanager
-def _silence_stream_handlers(logger_name: str = "tmuxp") -> t.Iterator[None]:
+def _silence_stream_handlers(
+    logger_name: str = "tmuxp",
+) -> t.Generator[None, None, None]:
     """Temporarily raise StreamHandler level to WARNING while spinner is active.
 
     INFO/DEBUG log records are diagnostics for aggregators, not user-facing output;
@@ -858,9 +860,9 @@ def create_load_subparser(parser: argparse.ArgumentParser) -> argparse.ArgumentP
     try:
         import shtab
 
-        workspace_files.complete = shtab.FILE  # type: ignore
-        tmux_config_file.complete = shtab.FILE  # type: ignore
-        log_file.complete = shtab.FILE  # type: ignore
+        vars(workspace_files)["complete"] = shtab.FILE
+        vars(tmux_config_file)["complete"] = shtab.FILE
+        vars(log_file)["complete"] = shtab.FILE
     except ImportError:
         pass
 

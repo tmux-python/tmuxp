@@ -49,9 +49,26 @@ live in [src/tmuxp/AGENTS.md](src/tmuxp/AGENTS.md).
 - A passing gate is evidence only once it has been shown capable of failing.
   Pair a new test with a deliberate break that proves it bites.
 
+## Python typing
+
+Give callers the most precise signature that covers supported behavior. Use
+`object` for a parameter only when every value is valid or when the function
+accepts unknown input for validation. Narrow unknown values before using them.
+Reserve `Any` for an inherently dynamic interface where Python cannot express
+the input contract. Explain the reason there and keep unchecked values out of
+the rest of the API.
+
+Before weakening a type, inspect real callers and try a precise alternative.
+A union can describe known alternatives, a protocol can name the operations a
+caller must provide, and a type parameter can preserve the relationship between
+an input and its result. Try both a supported call and a plausible misuse with
+ty. Check what downstream callers infer, whether the error is understandable,
+and whether existing valid calls still work. Never widen a type, cast a value,
+or suppress a diagnostic solely to make the checker pass.
+
 ## Domain facts
 
-- tmux 3.3a+, Python 3.11+ (`requires-python` in `pyproject.toml`); mypy runs
+- tmux 3.3a+, Python 3.11+ (`requires-python` in `pyproject.toml`); ty runs
   in strict mode.
 - One console script (`tmuxp`) and one plugin entry-point group
   (`tmuxp.workspace_builders`).

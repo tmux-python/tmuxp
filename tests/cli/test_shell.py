@@ -17,6 +17,31 @@ if t.TYPE_CHECKING:
     from libtmux.server import Server
     from libtmux.session import Session
 
+    from tmuxp.shell import LaunchImports
+
+
+def test_ipython_explicit_flags_reach_argument_parser(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
+    """Direct shell options reach IPython as an ordered argument list."""
+    from IPython.terminal.ipapp import TerminalIPythonApp
+
+    from tmuxp.shell import get_ipython
+
+    app = TerminalIPythonApp.instance()
+    request.addfinalizer(TerminalIPythonApp.clear_instance)
+
+    def parse_options(*, argv: list[str], user_ns: LaunchImports) -> None:
+        assert user_ns["server"] is None
+        app.parse_command_line(argv)
+
+    monkeypatch.setattr("IPython.start_ipython", parse_options)
+    get_ipython({}, **{"--no-banner": {}, "--no-confirm-exit": {}})()
+
+    assert app.argv == ["--no-banner", "--no-confirm-exit"]
+    assert app.display_banner is False
+    assert app.config["TerminalInteractiveShell"]["confirm_exit"] is False
+
 
 class CLIShellFixture(t.NamedTuple):
     """Test fixture for tmuxp shell tests."""

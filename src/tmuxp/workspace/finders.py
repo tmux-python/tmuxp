@@ -193,14 +193,12 @@ def get_workspace_dir() -> str:
         paths.append(os.path.join(os.environ["XDG_CONFIG_HOME"], "tmuxp"))
     else:
         paths.append("~/.config/tmuxp/")
-    paths.append("~/.tmuxp")
-
     for path in paths:
         path = os.path.expanduser(path)
         if os.path.isdir(path):
             return path
     # Return last path as default if none of the previous ones matched
-    return path
+    return os.path.expanduser("~/.tmuxp")
 
 
 def get_workspace_dir_candidates() -> list[dict[str, t.Any]]:

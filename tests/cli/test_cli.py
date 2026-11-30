@@ -8,6 +8,8 @@ import pathlib
 import typing as t
 
 import libtmux
+import libtmux.common
+import libtmux.exc
 import pytest
 
 from tests.fixtures import utils as test_utils

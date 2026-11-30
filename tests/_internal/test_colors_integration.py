@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sys
-import typing as t
 
 import pytest
 
@@ -116,7 +115,7 @@ def test_all_semantic_methods_respect_enabled_state(
     monkeypatch.delenv("NO_COLOR", raising=False)
     colors = Colors(ColorMode.ALWAYS)
 
-    methods: list[t.Callable[..., str]] = [
+    methods = [
         colors.success,
         colors.error,
         colors.warning,
@@ -133,7 +132,7 @@ def test_all_semantic_methods_respect_disabled_state() -> None:
     """Verify all semantic color methods return plain text when disabled."""
     colors = Colors(ColorMode.NEVER)
 
-    methods: list[t.Callable[..., str]] = [
+    methods = [
         colors.success,
         colors.error,
         colors.warning,

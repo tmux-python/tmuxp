@@ -24,7 +24,7 @@ LEVEL_COLORS = {
 }
 
 
-class TmuxpLoggerAdapter(logging.LoggerAdapter):  # type: ignore[type-arg]
+class TmuxpLoggerAdapter(logging.LoggerAdapter[logging.Logger]):
     """LoggerAdapter that merges extra dictionary on Python < 3.13.
 
     Follows the portable pattern to avoid repeating the same `extra` on every call
@@ -172,7 +172,7 @@ class LogFormatter(logging.Formatter):
 
 
 def debug_log_template(
-    self: type[logging.Formatter],
+    self: logging.Formatter,
     record: logging.LogRecord,
     stylized: bool | None = False,
     **kwargs: t.Any,

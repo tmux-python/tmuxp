@@ -54,7 +54,7 @@ def create_convert_subparser(
     try:
         import shtab
 
-        workspace_file.complete = shtab.FILE  # type: ignore
+        vars(workspace_file)["complete"] = shtab.FILE
     except ImportError:
         pass
 

@@ -11,25 +11,19 @@ if t.TYPE_CHECKING:
 
     from tmuxp._internal.types import PluginConfigSchema
 
-    from ._types import PluginTestConfigSchema
-
 
 class MyTestTmuxpPlugin(TmuxpPlugin):
     """Base class for testing tmuxp plugins with version constraints."""
 
-    def __init__(self, **config: Unpack[PluginTestConfigSchema]) -> None:
-        assert isinstance(config, dict)
-        tmux_version = config.pop("tmux_version", None)
-        libtmux_version = config.pop("libtmux_version", None)
-        tmuxp_version = config.pop("tmuxp_version", None)
-
-        t.cast("PluginConfigSchema", config)
-
-        assert "tmux_version" not in config
-
-        # tests/fixtures/pluginsystem/partials/test_plugin_helpers.py:24: error: Extra
-        # argument "tmux_version" from **args for "__init__" of "TmuxpPlugin"  [misc]
-        super().__init__(**config)  # type:ignore
+    def __init__(
+        self,
+        *,
+        tmux_version: str | None = None,
+        libtmux_version: str | None = None,
+        tmuxp_version: str | None = None,
+        **config: Unpack[PluginConfigSchema],
+    ) -> None:
+        super().__init__(**config)
 
         # WARNING! This should not be done in anything but a test
         if tmux_version:

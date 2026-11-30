@@ -3,6 +3,23 @@ name: tests
 on: [push, pull_request]
 
 jobs:
+  types:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.15"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.2.0
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --all-extras --dev
+      - run: uv run --no-sync ty check --python-version "$UV_PYTHON"
+
   build:
     # Don't run twice for internal PRs from our own repo
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
@@ -80,11 +97,6 @@ jobs:
 
       - name: Format with ruff format
         run: uv run ruff format . .github/scripts --check
-
-      - name: Lint with mypy
-        run: |
-          uv run mypy .
-          uv run mypy --python-version 3.11 .github/scripts
 
       - name: Print python versions
         run: |

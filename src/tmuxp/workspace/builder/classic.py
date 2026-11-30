@@ -27,6 +27,12 @@ from tmuxp.workspace.options import (
 if t.TYPE_CHECKING:
     from collections.abc import Iterator
 
+    class _SessionOptions(t.TypedDict, total=False):
+        start_directory: str
+        x: int
+        y: int
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -454,7 +460,7 @@ class ClassicWorkspaceBuilder:
                 raise exc.TmuxpException(
                     msg,
                 )
-            new_session_kwargs = {}
+            new_session_kwargs: _SessionOptions = {}
             if "start_directory" in self.session_config:
                 new_session_kwargs["start_directory"] = self.session_config[
                     "start_directory"

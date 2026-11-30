@@ -337,11 +337,6 @@ class TmuxLayoutDirective(SphinxDirective):
     has_content = True
     required_arguments = 0
     optional_arguments = 0
-    option_spec: t.ClassVar[dict[str, t.Callable[[str], t.Any]]] = {
-        "size": lambda x: x,
-        "layout": lambda x: x,
-        "caption": lambda x: x,
-    }
 
     def run(self) -> list[nodes.Node]:
         """Return a :class:`tmux_layout` node with the rendered SVG."""
@@ -368,9 +363,12 @@ class TmuxLayoutDirective(SphinxDirective):
         return [node]
 
 
+TmuxLayoutDirective.option_spec = {"size": str, "layout": str, "caption": str}
+
+
 def html_visit_tmux_layout(self: HTML5Translator, node: tmux_layout) -> None:
     """Append the inline SVG (wrapped in a figure) and skip the node."""
-    caption = node.get("caption", "")
+    caption = node.attributes.get("caption", "")
     parts = [f'<figure class="gp-tmux-layout-wrapper">{node["svg"]}']
     if caption:
         parts.append(f"<figcaption>{html.escape(caption)}</figcaption>")

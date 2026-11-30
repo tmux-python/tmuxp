@@ -28,6 +28,18 @@ from tmuxp.cli._progress import (
 )
 
 
+class TerminalStream(io.StringIO):
+    """Capture spinner output with a selectable terminal state."""
+
+    def __init__(self, *, isatty: bool) -> None:
+        super().__init__()
+        self._is_tty = isatty
+
+    def isatty(self) -> bool:
+        """Report the terminal state selected by the test."""
+        return self._is_tty
+
+
 class SpinnerEnablementFixture(t.NamedTuple):
     """Test fixture for spinner TTY/color enablement matrix."""
 
@@ -58,8 +70,7 @@ def test_spinner_enablement(
     expected_enabled: bool,
 ) -> None:
     """Spinner._enabled depends only on TTY, not on color mode."""
-    stream = io.StringIO()
-    stream.isatty = lambda: isatty  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=isatty)
 
     spinner = Spinner(message="Test", color_mode=color_mode, stream=stream)
     assert spinner._enabled is expected_enabled
@@ -67,8 +78,7 @@ def test_spinner_enablement(
 
 def test_spinner_disabled_output() -> None:
     """Disabled spinner produces no output."""
-    stream = io.StringIO()
-    stream.isatty = lambda: False  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=False)
 
     with Spinner(message="Test", stream=stream) as spinner:
         spinner.update_message("Updated")
@@ -78,8 +88,7 @@ def test_spinner_disabled_output() -> None:
 
 def test_spinner_enabled_output() -> None:
     """Enabled spinner writes ANSI control sequences."""
-    stream = io.StringIO()
-    stream.isatty = lambda: True  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=True)
 
     with Spinner(
         message="Test", color_mode=ColorMode.ALWAYS, stream=stream, interval=0.01
@@ -100,8 +109,7 @@ def test_spinner_atexit_registered(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(atexit, "register", lambda fn, *a: registered.append(fn))
     monkeypatch.setattr(atexit, "unregister", lambda fn: unregistered.append(fn))
 
-    stream = io.StringIO()
-    stream.isatty = lambda: True  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=True)
 
     with Spinner(message="Test", color_mode=ColorMode.ALWAYS, stream=stream) as spinner:
         assert len(registered) == 1
@@ -113,8 +121,7 @@ def test_spinner_atexit_registered(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_spinner_cleans_up_on_exception() -> None:
     """SHOW_CURSOR written even when body raises."""
-    stream = io.StringIO()
-    stream.isatty = lambda: True  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=True)
 
     msg = "deliberate"
     with (
@@ -128,8 +135,7 @@ def test_spinner_cleans_up_on_exception() -> None:
 
 def test_spinner_update_message_thread_safe() -> None:
     """update_message() can be called from the main thread without error."""
-    stream = io.StringIO()
-    stream.isatty = lambda: False  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=False)
 
     spinner = Spinner(message="Start", color_mode=ColorMode.NEVER, stream=stream)
     spinner.update_message("Updated")
@@ -138,8 +144,7 @@ def test_spinner_update_message_thread_safe() -> None:
 
 def test_spinner_add_output_line_accumulates() -> None:
     """add_output_line() appends stripped lines to the panel deque on TTY."""
-    stream = io.StringIO()
-    stream.isatty = lambda: True  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=True)
 
     spinner = Spinner(message="Test", color_mode=ColorMode.NEVER, stream=stream)
     spinner.add_output_line("Session created: test\n")
@@ -154,8 +159,7 @@ def test_spinner_add_output_line_accumulates() -> None:
 
 def test_spinner_panel_respects_maxlen() -> None:
     """Panel deque enforces output_lines maxlen, dropping oldest lines."""
-    stream = io.StringIO()
-    stream.isatty = lambda: True  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=True)
 
     spinner = Spinner(
         message="Test", color_mode=ColorMode.NEVER, stream=stream, output_lines=3
@@ -170,8 +174,7 @@ def test_spinner_panel_respects_maxlen() -> None:
 
 def test_spinner_panel_rendered_in_output() -> None:
     """Enabled spinner writes panel lines and spinner line to stream."""
-    stream = io.StringIO()
-    stream.isatty = lambda: True  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=True)
 
     with Spinner(
         message="Building...", color_mode=ColorMode.ALWAYS, stream=stream, interval=0.01
@@ -278,10 +281,7 @@ def test_build_tree_multiple_windows_accumulate() -> None:
 
 def test_spinner_on_build_event_delegates_to_tree() -> None:
     """Spinner.on_build_event() updates the internal BuildTree state."""
-    import io
-
-    stream = io.StringIO()
-    stream.isatty = lambda: False  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=False)
 
     spinner = Spinner(message="Building...", color_mode=ColorMode.NEVER, stream=stream)
     spinner.on_build_event({"event": "session_created", "name": "test-session"})
@@ -341,8 +341,7 @@ def test_build_tree_format_inline_no_window_total() -> None:
 
 def test_spinner_on_build_event_updates_message() -> None:
     """on_build_event updates spinner.message via format_inline after each event."""
-    stream = io.StringIO()
-    stream.isatty = lambda: False  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=False)
 
     spinner = Spinner(
         message="Building...",
@@ -458,8 +457,7 @@ def test_build_tree_format_template_bad_token() -> None:
 
 def test_spinner_progress_format_updates_message() -> None:
     """Spinner with explicit progress_format uses format_template for updates."""
-    stream = io.StringIO()
-    stream.isatty = lambda: False  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=False)
 
     # Use an explicit format string rather than "default" preset to avoid
     # coupling this test to the preset definition (which now includes {bar}).
@@ -488,8 +486,7 @@ def test_spinner_progress_format_updates_message() -> None:
 
 def test_spinner_progress_format_none_uses_inline() -> None:
     """Spinner with progress_format=None preserves the format_inline path."""
-    stream = io.StringIO()
-    stream.isatty = lambda: False  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=False)
 
     spinner = Spinner(
         message="Building...",
@@ -684,8 +681,7 @@ def test_format_template_unknown_token_preserved() -> None:
 
 def test_spinner_bar_token_no_color() -> None:
     """With ColorMode.NEVER, {bar} token in message contains bar characters."""
-    stream = io.StringIO()
-    stream.isatty = lambda: False  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=False)
 
     spinner = Spinner(
         message="Building...",
@@ -711,8 +707,7 @@ def test_spinner_bar_token_no_color() -> None:
 
 def test_spinner_pane_bar_preset() -> None:
     """The 'pane' preset wires {pane_bar} and {session_pane_progress}."""
-    stream = io.StringIO()
-    stream.isatty = lambda: False  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=False)
 
     spinner = Spinner(
         message="Building...",
@@ -737,8 +732,7 @@ def test_spinner_pane_bar_preset() -> None:
 
 def test_spinner_before_script_event_via_events() -> None:
     """before_script_started / before_script_done toggle the BuildTree Event flag."""
-    stream = io.StringIO()
-    stream.isatty = lambda: False  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=False)
 
     spinner = Spinner(
         message="Building...",
@@ -945,8 +939,7 @@ def test_spinner_output_line_behavior(
     expected_stream_contains: str,
 ) -> None:
     """add_output_line accumulates in deque (TTY) or writes to stream (non-TTY)."""
-    stream = io.StringIO()
-    stream.isatty = lambda: isatty  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=isatty)
 
     spinner = Spinner(message="Test", color_mode=ColorMode.NEVER, stream=stream)
     for line in lines:
@@ -995,8 +988,7 @@ def test_spinner_panel_lines_special_values(
     expected_retained: int,
 ) -> None:
     """Spinner panel_lines=0 hides, -1 is unlimited, positive caps normally."""
-    stream = io.StringIO()
-    stream.isatty = lambda: True  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=True)
 
     spinner = Spinner(
         message="Test",
@@ -1025,8 +1017,7 @@ def test_spinner_unlimited_caps_rendered_panel(
         lambda fallback=(80, 24): _os.terminal_size((80, 10)),
     )
 
-    stream = io.StringIO()
-    stream.isatty = lambda: True  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=True)
 
     spinner = Spinner(
         message="Test",
@@ -1082,8 +1073,7 @@ def test_spinner_success_behavior(
     expected_contains: str,
 ) -> None:
     """success() always emits the checkmark message regardless of TTY/color mode."""
-    stream = io.StringIO()
-    stream.isatty = lambda: isatty  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=isatty)
 
     spinner = Spinner(message="Test", color_mode=color_mode, stream=stream)
     spinner.success("done")
@@ -1147,8 +1137,7 @@ def test_build_tree_workspace_path_empty_default() -> None:
 
 def test_spinner_workspace_path_passed_to_tree() -> None:
     """Spinner passes workspace_path through to its BuildTree."""
-    stream = io.StringIO()
-    stream.isatty = lambda: False  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=False)
 
     spinner = Spinner(
         message="Loading...",
@@ -1243,8 +1232,7 @@ def test_build_tree_summary_panes_only() -> None:
 
 def test_spinner_format_success_full_build() -> None:
     """format_success renders SUCCESS_TEMPLATE with session, path, and summary."""
-    stream = io.StringIO()
-    stream.isatty = lambda: False  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=False)
 
     spinner = Spinner(
         message="Loading...",
@@ -1282,8 +1270,7 @@ def test_spinner_format_success_full_build() -> None:
 
 def test_spinner_format_success_no_windows() -> None:
     """format_success with no windows/panes done omits brackets."""
-    stream = io.StringIO()
-    stream.isatty = lambda: False  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=False)
 
     spinner = Spinner(
         message="Loading...",
@@ -1312,8 +1299,7 @@ def test_spinner_format_success_no_windows() -> None:
 
 def test_spinner_success_no_args_template_mode() -> None:
     """success() with no args uses format_success when progress_format is set."""
-    stream = io.StringIO()
-    stream.isatty = lambda: False  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=False)
 
     spinner = Spinner(
         message="Loading...",
@@ -1347,8 +1333,7 @@ def test_spinner_success_no_args_template_mode() -> None:
 
 def test_spinner_success_no_args_no_template() -> None:
     """success() with no args and no progress_format falls back to _base_message."""
-    stream = io.StringIO()
-    stream.isatty = lambda: False  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=False)
 
     spinner = Spinner(
         message="Loading workspace: myapp",
@@ -1364,8 +1349,7 @@ def test_spinner_success_no_args_no_template() -> None:
 
 def test_spinner_success_explicit_text_backward_compat() -> None:
     """success('custom text') still works as before (backward compat)."""
-    stream = io.StringIO()
-    stream.isatty = lambda: False  # type: ignore[method-assign]
+    stream = TerminalStream(isatty=False)
 
     spinner = Spinner(
         message="Loading...",

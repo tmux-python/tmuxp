@@ -11,6 +11,7 @@ import time
 import typing as t
 
 import libtmux
+import libtmux.exc
 import pytest
 from libtmux._internal.query_list import ObjectDoesNotExist
 from libtmux.exc import LibTmuxException
