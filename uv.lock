@@ -805,12 +805,12 @@ wheels = [
 [[package]]
 name = "libtmux"
 version = "0.70.0"
-source = { git = "https://github.com/tmux-python/libtmux.git?rev=0fb7e8de0e1a8dbcb287f8242a940baa9505a663#0fb7e8de0e1a8dbcb287f8242a940baa9505a663" }
+source = { git = "https://github.com/tmux-python/libtmux.git?rev=a9733bb7b99ab52a7709f74250f9381e271ab002#a9733bb7b99ab52a7709f74250f9381e271ab002" }
 
 [[package]]
 name = "libvt"
 version = "0.0.1a4"
-source = { git = "https://github.com/tmux-python/libvt.git?rev=639067caccb01f3fcbdfdad2ec64f4bd146b4978#639067caccb01f3fcbdfdad2ec64f4bd146b4978" }
+source = { git = "https://github.com/tmux-python/libvt.git?rev=c73745e26f98df49b397761c88801d37b202996c#c73745e26f98df49b397761c88801d37b202996c" }
 
 [package.optional-dependencies]
 pytest = [
@@ -1816,7 +1816,7 @@ testing = [
 
 [package.metadata]
 requires-dist = [
-    { name = "libtmux", git = "https://github.com/tmux-python/libtmux.git?rev=0fb7e8de0e1a8dbcb287f8242a940baa9505a663" },
+    { name = "libtmux", git = "https://github.com/tmux-python/libtmux.git?rev=a9733bb7b99ab52a7709f74250f9381e271ab002" },
     { name = "pyyaml", specifier = ">=6.0" },
 ]
 
@@ -1834,7 +1834,7 @@ dev = [
     { name = "gp-libs", specifier = ">=0.0.19" },
     { name = "gp-sphinx", specifier = "==0.1.0a39" },
     { name = "ipython" },
-    { name = "libvt", extras = ["pytest", "syrupy"], marker = "python_full_version >= '3.12'", git = "https://github.com/tmux-python/libvt.git?rev=639067caccb01f3fcbdfdad2ec64f4bd146b4978" },
+    { name = "libvt", extras = ["pytest", "syrupy"], marker = "python_full_version >= '3.12'", git = "https://github.com/tmux-python/libvt.git?rev=c73745e26f98df49b397761c88801d37b202996c" },
     { name = "ptpython" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -1873,7 +1873,7 @@ lint = [
 ]
 testing = [
     { name = "gp-libs", specifier = ">=0.0.19" },
-    { name = "libvt", extras = ["pytest", "syrupy"], marker = "python_full_version >= '3.12'", git = "https://github.com/tmux-python/libvt.git?rev=639067caccb01f3fcbdfdad2ec64f4bd146b4978" },
+    { name = "libvt", extras = ["pytest", "syrupy"], marker = "python_full_version >= '3.12'", git = "https://github.com/tmux-python/libvt.git?rev=c73745e26f98df49b397761c88801d37b202996c" },
     { name = "pytest" },
     { name = "pytest-mock" },
     { name = "pytest-rerunfailures" },
