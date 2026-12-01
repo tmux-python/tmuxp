@@ -71,7 +71,7 @@ dev = [
   "pytest-rerunfailures",
   "pytest-mock",
   "pytest-watcher",
-  "libvt[pytest,syrupy]>=0.0.1a4,<0.1; python_version >= '3.12'",
+  "libvt[pytest,syrupy]>=0.0.1a5,<0.1; python_version >= '3.12'",
   "syrupy>=7.0.3; python_version >= '3.12'",
   # Coverage
   "codecov",
@@ -105,7 +105,7 @@ testing = [
   "pytest-rerunfailures",
   "pytest-mock",
   "pytest-watcher",
-  "libvt[pytest,syrupy]>=0.0.1a4,<0.1; python_version >= '3.12'",
+  "libvt[pytest,syrupy]>=0.0.1a5,<0.1; python_version >= '3.12'",
   "syrupy>=7.0.3; python_version >= '3.12'",
 ]
 coverage =[
@@ -165,8 +165,7 @@ sphinx-ux-autodoc-layout = false
 sphinx-ux-badges = false
 
 [tool.uv.sources]
-libtmux = { git = "https://github.com/tmux-python/libtmux.git", rev = "601440a36a2b293647c880a392b7d4bc1ce52872" }
-libvt = { git = "https://github.com/tmux-python/libvt.git", rev = "ddcc6bd5aac53e243ef226780d30134a9fae0851" }
+libtmux = { git = "https://github.com/tmux-python/libtmux.git", rev = "6fc46db371ac466a07135c4f1e29dabfd1daf9f4" }
 
 [tool.coverage.run]
 branch = true
