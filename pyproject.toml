@@ -165,7 +165,7 @@ sphinx-ux-autodoc-layout = false
 sphinx-ux-badges = false
 
 [tool.uv.sources]
-libtmux = { git = "https://github.com/tmux-python/libtmux.git", rev = "fafe6e278d093c7e4e7d88122d94867151862ba5" }
+libtmux = { git = "https://github.com/tmux-python/libtmux.git", rev = "0fb7e8de0e1a8dbcb287f8242a940baa9505a663" }
 libvt = { git = "https://github.com/tmux-python/libvt.git", rev = "639067caccb01f3fcbdfdad2ec64f4bd146b4978" }
 
 [tool.coverage.run]
