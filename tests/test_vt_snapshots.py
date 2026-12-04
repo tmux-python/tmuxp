@@ -93,6 +93,7 @@ def test_cli_spinner_panel_and_success_vt_snapshots(
     """``Spinner`` ``?2026`` frames and ``CURSOR_UP_1`` cleanup render cleanly."""
     from libvt.testing import vt_screen
 
+    monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.setattr(
         shutil,
         "get_terminal_size",
@@ -280,10 +281,11 @@ def test_cli_load_success_with_hook_output_pty(
 
 
 @pytest.mark.parametrize(
-    ("cols", "width_label"),
+    ("cols", "width_label", "choice"),
     [
-        (76, "normal"),
-        (48, "narrow"),
+        pytest.param(76, "normal", "k", id="76-normal"),
+        pytest.param(48, "narrow", "k", id="48-narrow"),
+        pytest.param(48, "narrow", "d", id="48-narrow-detach"),
     ],
 )
 def test_cli_load_failure_recovery_prompt_pty(
@@ -293,8 +295,9 @@ def test_cli_load_failure_recovery_prompt_pty(
     vt_snapshot: SnapshotAssertion,
     cols: int,
     width_label: str,
+    choice: t.Literal["k", "d"],
 ) -> None:
-    """Failed ``tmuxp load`` stops spinner, prompts cleanly, and kills on ``k``."""
+    """Failed ``tmuxp load`` clears progress before kill or detach."""
     from libvt.testing import vt_screen
 
     assert server.socket_name is not None
@@ -369,7 +372,7 @@ def test_cli_load_failure_recovery_prompt_pty(
             err_gate_file.write_text("fail", encoding="utf-8")
 
             prompt_snap = await pty.wait_for(
-                lambda snap: "[k]:" in snap.text,
+                "Error loading workspace. (k)ill, (a)ttach, (d)etach? - (k, a, d) [k]:",
                 timeout=8.0,
             )
             assert server.has_session(session_name) is True
@@ -383,18 +386,25 @@ def test_cli_load_failure_recovery_prompt_pty(
                 name=f"load_error_prompt_{width_label}"
             )
 
-            pty.send(b"k\r")
+            pty.send(f"{choice}\r".encode())
             final_snap = await pty.wait_for(lambda _: pty.eof, timeout=8.0)
             rc = await pty.process.wait()
             assert rc == 0
-            assert "Session killed." in final_snap.text
+            if choice == "k":
+                assert "Session killed." in final_snap.text
             assert "Loaded" not in final_snap.text
             assert "detached state" not in final_snap.text
             assert final_snap.cursor.visible is True
             assert pty.terminal.synchronized is False
+            outcome = "killed" if choice == "k" else "detached"
             assert vt_screen(final_snap, scrubbers=_SPINNER_SCRUB) == vt_snapshot(
-                name=f"load_error_killed_{width_label}"
+                name=f"load_error_{outcome}_{width_label}"
             )
 
     asyncio.run(_exercise())
-    assert server.has_session(session_name) is False
+    if choice == "k":
+        assert server.has_session(session_name) is False
+    else:
+        built = server.sessions.get(session_name=session_name, default=None)
+        assert built is not None
+        assert [window.window_name for window in built.windows] == ["api"]
