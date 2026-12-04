@@ -93,6 +93,7 @@ def test_cli_spinner_panel_and_success_vt_snapshots(
     """``Spinner`` ``?2026`` frames and ``CURSOR_UP_1`` cleanup render cleanly."""
     from libvt.testing import vt_screen
 
+    monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.setattr(
         shutil,
         "get_terminal_size",
