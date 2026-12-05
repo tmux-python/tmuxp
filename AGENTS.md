@@ -79,6 +79,11 @@ or suppress a diagnostic solely to make the checker pass.
 - A workspace file is YAML or JSON; values trickle down session → window →
   pane, so a key set at the session level is a default a window or pane can
   override.
+- Tests get tmux from libtmux's pytest plugin. The `server` and `session`
+  fixtures give an isolated server and a session on it, `TestServer` builds
+  further independent servers, and overriding `session_params` changes how
+  the session is created. Use them in place of hand-built tmux setup or
+  teardown.
 
 ## References
 
