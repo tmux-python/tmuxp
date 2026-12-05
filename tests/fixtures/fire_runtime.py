@@ -90,7 +90,11 @@ def bind_tmux(
 
     # Preserve the executable's name when PATH provides a shim.
     tmux = pathlib.Path(executable).absolute()
-    env = os.environ.copy()
+    env = {
+        name: value
+        for name, value in os.environ.items()
+        if not name.startswith("FIRE_")
+    }
     for name in (
         "TMUX",
         "TMUX_PANE",

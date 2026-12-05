@@ -233,7 +233,6 @@ def test_child_environment(
 ) -> None:
     """Let controlled children report what their shells actually inherited."""
     workspace.env["FIRE_FROM_PARENT"] = "from-launcher"
-    workspace.env.pop("FIRE_VALUE", None)
     panes: list[dict[str, object]] = []
     receipts: list[pathlib.Path] = []
     for index, value in enumerate(pane_values):
@@ -277,7 +276,6 @@ def test_shipped_shell_launcher(workspace: WorkspaceRun, override: bool) -> None
             {"shell": _record(pane_receipt) + "; exec /bin/sh -i"} if override else None
         ],
     }
-    workspace.env.pop("FIRE_VALUE", None)
     workspace.load(
         workspace.write("shell.json", {"session_name": "fire", "windows": [window]})
     )

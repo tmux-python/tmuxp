@@ -187,7 +187,9 @@ def _probe_shell_directories(workspace: WorkspaceRun, target: str) -> list[str]:
 
 def test_freeze_restores_distinct_pane_directories(workspace: WorkspaceRun) -> None:
     """Run each restored shell in the original pane's physical directory."""
-    paths = [workspace.directory / name for name in ("checkout", "scratch")]
+    paths = [
+        workspace.endpoint.parent.resolve() / name for name in ("checkout", "scratch")
+    ]
     _source_paths(workspace, paths)
     workspace.load(_freeze(workspace), flags=("-s", "restored"))
     workspace.observe(
