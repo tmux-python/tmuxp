@@ -196,10 +196,10 @@ class WorkspaceRun:
         )
         expected = (
             self.version,
-            str(self.endpoint),
+            self.endpoint.resolve(),
             str(self.peer.pid) if self.peer is not None else pid,
         )
-        assert (version, socket_path, pid) == expected, (
+        assert (version, pathlib.Path(socket_path).resolve(), pid) == expected, (
             "selected tmux and live daemon disagree"
         )
         self.daemon["outcome"] = "observed"
@@ -285,7 +285,7 @@ class WorkspaceRun:
                 {
                     "case": self.case,
                     "tmux_executable": str(self.selection) if self.selection else None,
-                    "tmux_version": self.version,
+                    "tmux_client_version": self.version,
                     "daemon": self.daemon,
                     "explicit_selector": self.requested,
                     "setup": {

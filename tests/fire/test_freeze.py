@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import pathlib
+import shlex
 import typing as t
 
+import pytest
 import yaml
 
 if t.TYPE_CHECKING:
@@ -13,10 +15,21 @@ if t.TYPE_CHECKING:
 
 
 def _session(
-    workspace: WorkspaceRun, name: str = "source", window: str = "build"
+    workspace: WorkspaceRun,
+    name: str = "source",
+    window: str = "build",
+    *,
+    directory: pathlib.Path | None = None,
 ) -> None:
     workspace.tmux(
-        "new-session", "-d", "-s", name, "-n", window, "-c", str(workspace.directory)
+        "new-session",
+        "-d",
+        "-s",
+        name,
+        "-n",
+        window,
+        "-c",
+        str(directory or workspace.directory),
     )
 
 
@@ -147,19 +160,248 @@ def test_freeze_represents_shared_cwd_once(workspace: WorkspaceRun) -> None:
     workspace.observe("two panes saved", len(work["panes"]), 2)
 
 
-def test_freeze_records_distinct_pane_directories(workspace: WorkspaceRun) -> None:
-    """Record a directory change for panes with different live paths."""
-    _session(workspace)
-    branch = workspace.directory / "branch"
-    branch.mkdir()
-    workspace.tmux("split-window", "-t", "source:build", "-d", "-c", str(branch))
-    data = json.loads(_freeze(workspace).read_text())
-    work = data["windows"][0]
-    workspace.observe("common start directory absent", "start_directory" in work, False)
+def _source_paths(workspace: WorkspaceRun, paths: list[pathlib.Path]) -> None:
+    for path in paths:
+        path.mkdir(exist_ok=True)
+    _session(workspace, directory=paths[0])
+    for path in paths[1:]:
+        workspace.tmux("split-window", "-t", "source:build", "-d", "-c", str(path))
     workspace.observe(
-        "distinct directories",
-        [pane["shell_command"][0] for pane in work["panes"]],
-        [f"cd {workspace.directory}", f"cd {branch}"],
+        "live source pane directories",
+        workspace.panes("source:build", "#{pane_current_path}"),
+        [str(path) for path in paths],
+    )
+
+
+def _probe_shell_directories(workspace: WorkspaceRun, target: str) -> list[str]:
+    receipts = []
+    for pane in workspace.panes(target):
+        receipt = workspace.directory / f"cwd-{pane.removeprefix('%')}.txt"
+        workspace.send_line(pane, f"pwd -P > {shlex.quote(str(receipt))}")
+        receipts.append(receipt)
+    return [
+        workspace.read_result(receipt, ending="\n").removesuffix("\n")
+        for receipt in receipts
+    ]
+
+
+def test_freeze_restores_distinct_pane_directories(workspace: WorkspaceRun) -> None:
+    """Run each restored shell in the original pane's physical directory."""
+    paths = [workspace.directory / name for name in ("checkout", "scratch")]
+    _source_paths(workspace, paths)
+    workspace.load(_freeze(workspace), flags=("-s", "restored"))
+    workspace.observe(
+        "restored shell directories",
+        _probe_shell_directories(workspace, "restored:build"),
+        [str(path) for path in paths],
+    )
+
+
+class UnquotedFreezeDirectory(AssertionError):
+    """Unquoted replayed cd left both restored shells in their launch directory."""
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=UnquotedFreezeDirectory,
+    reason="freeze emits unquoted pane cd commands",
+)
+def test_freeze_restores_distinct_directories_with_spaces(
+    workspace: WorkspaceRun,
+) -> None:
+    """Exercise and retain the actual cwd failure for a shell-sensitive pane path."""
+    paths = [workspace.directory / name for name in ("code checkout", "build queue")]
+    _source_paths(workspace, paths)
+    frozen = _freeze(workspace)
+    workspace.load(frozen, flags=("-s", "restored"))
+    actual = _probe_shell_directories(workspace, "restored:build")
+    try:
+        workspace.observe(
+            "restored shell directories", actual, [str(path) for path in paths]
+        )
+    except AssertionError as error:
+        panes = workspace.panes("restored:build")
+        transcripts = [
+            workspace.tmux("capture-pane", "-p", "-J", "-t", pane) for pane in panes
+        ]
+        unquoted_commands = all(
+            f"cd {path}" in transcript
+            for path, transcript in zip(paths, transcripts, strict=True)
+        )
+        if unquoted_commands and actual == [str(workspace.directory)] * len(paths):
+            raise UnquotedFreezeDirectory(str(error)) from error
+        raise
+
+
+def test_freeze_restores_shared_shell_sensitive_directory(
+    workspace: WorkspaceRun,
+) -> None:
+    """The window cwd field restores a shared path containing shell punctuation."""
+    path = workspace.directory / "owner's work; queue"
+    _source_paths(workspace, [path, path])
+    workspace.load(_freeze(workspace), flags=("-s", "restored"))
+    workspace.observe(
+        "restored shared shell directory",
+        _probe_shell_directories(workspace, "restored:build"),
+        [str(path), str(path)],
+    )
+
+
+def test_freeze_follows_changed_shell_directory(workspace: WorkspaceRun) -> None:
+    """Freeze the current working directory after an actual shell cd."""
+    _session(workspace)
+    location = workspace.directory / "branch-switch"
+    location.mkdir()
+    (pane,) = workspace.panes("source:build")
+    workspace.send_line(pane, f"cd {shlex.quote(str(location))}")
+    workspace.observe(
+        "directory before freeze",
+        _probe_shell_directories(workspace, "source:build"),
+        [str(location)],
+    )
+    workspace.load(_freeze(workspace), flags=("-s", "restored"))
+    workspace.observe(
+        "restored changed directory",
+        _probe_shell_directories(workspace, "restored:build"),
+        [str(location)],
+    )
+
+
+def test_freeze_saves_physical_directory_after_symlink_removal(
+    workspace: WorkspaceRun,
+) -> None:
+    """Load the saved cwd after the alias used to start the source shell is gone."""
+    physical = workspace.directory / "physical-checkout"
+    physical.mkdir()
+    alias = workspace.directory / "checkout"
+    alias.symlink_to(physical)
+    _session(workspace, directory=alias)
+    frozen = _freeze(workspace)
+    alias.unlink()
+    workspace.load(frozen, flags=("-s", "restored"))
+    workspace.observe(
+        "restored physical cwd",
+        _probe_shell_directories(workspace, "restored:build"),
+        [str(physical)],
+    )
+
+
+def test_freeze_recovers_after_original_session_is_gone(
+    workspace: WorkspaceRun,
+) -> None:
+    """Restore under the original name after losing the source session."""
+    _session(workspace)
+    _session(workspace, "peer", "watch")
+    original = workspace.panes("source:build")
+    peer = workspace.panes("peer:watch")
+    frozen = _freeze(workspace)
+    workspace.tmux("kill-session", "-t", "source")
+    workspace.observe(
+        "only peer survives source removal", workspace.sessions(), ["peer"]
+    )
+    workspace.load(frozen)
+    workspace.observe("source name reused", workspace.sessions(), ["peer", "source"])
+    workspace.observe(
+        "new source pane identity",
+        set(original).isdisjoint(workspace.panes("source:build")),
+        True,
+    )
+    workspace.observe("peer pane untouched", workspace.panes("peer:watch"), peer)
+
+
+def test_freeze_uses_current_pane_session_when_target_omitted(
+    workspace: WorkspaceRun,
+) -> None:
+    """Find the live session owning TMUX_PANE with a competing session present."""
+    _session(workspace, "first", "unrelated")
+    _session(workspace, "workspace", "chosen")
+    (pane,) = workspace.panes("workspace:chosen")
+    destination = workspace.directory / "frozen.json"
+    result = workspace.cli(
+        "freeze", "-y", "-o", str(destination), variables={"TMUX_PANE": pane}
+    )
+    workspace.observe("implicit freeze succeeded", result.returncode, 0)
+    saved = json.loads(destination.read_text())
+    workspace.observe("implicit source name", saved["session_name"], "workspace")
+    workspace.observe(
+        "implicit source window", saved["windows"][0]["window_name"], "chosen"
+    )
+
+
+def test_freeze_declined_snapshot_writes_nothing(workspace: WorkspaceRun) -> None:
+    """Leave the requested output untouched when the initial save prompt is declined."""
+    _session(workspace)
+    path = workspace.directory / "declined.json"
+    result = workspace.cli("freeze", "source", "-o", str(path), stdin=b"n\n")
+    workspace.observe("declined snapshot status", result.returncode, 0)
+    workspace.observe("output absent after declining", path.exists(), False)
+    workspace.observe("live source remains", workspace.sessions(), ["source"])
+
+
+def test_freeze_declined_destination_preserves_existing_file(
+    workspace: WorkspaceRun,
+) -> None:
+    """Decline the final save confirmation after accepting the snapshot."""
+    _session(workspace)
+    path = workspace.write("saved.json", '{"previous":true}')
+    result = workspace.cli("freeze", "source", "-o", str(path), stdin=b"y\nn\n")
+    workspace.observe("declined destination status", result.returncode, 0)
+    workspace.observe(
+        "earlier destination retained", path.read_text(), '{"previous":true}'
+    )
+
+
+def test_freeze_default_path_is_loadable_by_workspace_name(
+    workspace: WorkspaceRun,
+) -> None:
+    """Accept the generated path and load the artifact by its configured name."""
+    _session(workspace)
+    result = workspace.cli("freeze", "source", "-y", stdin=b"\n")
+    workspace.observe("default location status", result.returncode, 0)
+    workspace.observe(
+        "default YAML name", (workspace.config_dir / "source.yaml").is_file(), True
+    )
+    workspace.load("source", flags=("-s", "from-default"))
+    workspace.observe(
+        "loaded via bare workspace name", workspace.windows("from-default"), ["build"]
+    )
+
+
+def test_freeze_prompt_rejects_existing_destination_and_accepts_next(
+    workspace: WorkspaceRun,
+) -> None:
+    """Keep the previous artifact when the prompted destination already exists."""
+    _session(workspace)
+    first = workspace.write("first.json", "prior artifact")
+    second = workspace.directory / "second.json"
+    result = workspace.cli(
+        "freeze", "source", "-y", stdin=f"{first}\n{second}\n".encode()
+    )
+    workspace.observe("replacement destination status", result.returncode, 0)
+    workspace.observe("first artifact untouched", first.read_text(), "prior artifact")
+    workspace.observe(
+        "new destination names source",
+        json.loads(second.read_text())["session_name"],
+        "source",
+    )
+
+
+def test_freeze_restores_window_local_options_independently(
+    workspace: WorkspaceRun,
+) -> None:
+    """Restore independently scoped values on two windows of the same session."""
+    _session(workspace)
+    workspace.tmux("new-window", "-d", "-t", "source", "-n", "watch")
+    workspace.tmux("set-option", "-w", "-t", "source:build", "@queue", "compile")
+    workspace.tmux("set-option", "-w", "-t", "source:watch", "@queue", "observe")
+    workspace.load(_freeze(workspace), flags=("-s", "restored"))
+    workspace.observe(
+        "restored independent window options",
+        [
+            workspace.tmux("show-options", "-wv", "-t", f"restored:{name}", "@queue")
+            for name in ("build", "watch")
+        ],
+        ["compile", "observe"],
     )
 
 
