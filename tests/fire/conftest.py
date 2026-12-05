@@ -16,7 +16,13 @@ import pytest
 from libtmux.test.retry import retry_until
 
 import tmuxp
-from tests.fixtures.fire_runtime import TIMEOUT, bind_tmux, stop_tmux
+from tests.fixtures.fire_runtime import (
+    TIMEOUT,
+    DaemonPeer,
+    bind_tmux,
+    daemon_peer,
+    stop_tmux,
+)
 
 
 class WorkspaceRun:
@@ -35,6 +41,19 @@ class WorkspaceRun:
         self.checks: list[dict[str, object]] = []
         self.report_path = self.directory / "fire.json"
         self.version: str | None = None
+        self.selection: pathlib.Path | None = None
+        self.peer: DaemonPeer | None = None
+        self.daemon: dict[str, object] = {}
+        self.setup_stage = "select tmux executable"
+        self.setup_error: str | None = None
+        self.requested = os.environ.get("LIBTMUX_TEST_TMUX", "").strip()
+        self.case = request.node.nodeid
+        request.node.add_report_section("call", "FIRE evidence", str(self.report_path))
+
+    def prepare(self, runtime: pathlib.Path) -> None:
+        """Select the executable and provision config without contacting a server."""
+        self.selection, self.binary, self._base_env = bind_tmux(runtime, self.requested)
+        self.setup_stage = "provision workspace"
         self.config_dir = self.directory / "configs"
         self.config_dir.mkdir()
         self.config = self.directory / "tmux.conf"
@@ -44,15 +63,17 @@ class WorkspaceRun:
             "set -g status off\n",
             encoding="utf-8",
         )
-        self.requested = os.environ.get("LIBTMUX_TEST_TMUX", "").strip()
-        self.selection, self.binary, self.env = bind_tmux(runtime, self.requested)
         home = self.directory / "home"
         home.mkdir()
-        self.env["HOME"] = str(home)
-        self.env["TMUXP_CONFIGDIR"] = str(self.config_dir)
-        self.env.pop("TMUXP_PROGRESS", None)
-        self.case = request.node.nodeid
-        request.node.add_report_section("call", "FIRE evidence", str(self.report_path))
+        self.env = {
+            "HOME": str(home),
+            "TMUXP_CONFIGDIR": str(self.config_dir),
+            **{
+                variable: self._base_env[variable]
+                for variable in ("TERM", "SHELL", "TMUXP_DETECT_TERMINAL_SIZE")
+            },
+        }
+        self._base_env.pop("TMUXP_PROGRESS", None)
 
     def write(self, filename: str, content: str | dict[str, object]) -> pathlib.Path:
         """Write an original case input and retain it beside the report."""
@@ -109,19 +130,30 @@ class WorkspaceRun:
         stdin: bytes | None = None,
         cwd: pathlib.Path | None = None,
         variables: dict[str, str] | None = None,
+        executable: pathlib.Path | None = None,
     ) -> subprocess.CompletedProcess[bytes]:
-        env = self.env | (variables or {})
-        event: dict[str, object] = {"boundary": boundary, "argv": args}
+        overrides = self.env | (variables or {})
+        effective_cwd = (cwd or self.directory).resolve()
+        event: dict[str, object] = {
+            "boundary": boundary,
+            "argv": args,
+            "cwd": str(effective_cwd),
+            "environment_overrides": overrides,
+            "stdin_hex": stdin.hex() if stdin is not None else "",
+        }
+        if executable is not None:
+            event["executable"] = str(executable)
         self.invocations.append(event)
         try:
             result = subprocess.run(
                 args,
+                executable=executable,
                 check=False,
                 capture_output=True,
                 input=stdin if stdin is not None else b"",
                 timeout=TIMEOUT,
-                cwd=cwd or self.directory,
-                env=env,
+                cwd=effective_cwd,
+                env=self._base_env | overrides,
             )
         except (OSError, subprocess.SubprocessError) as error:
             event["error"] = f"{type(error).__name__}: {error}"
@@ -131,7 +163,46 @@ class WorkspaceRun:
             stdout_hex=result.stdout.hex(),
             stderr_hex=result.stderr.hex(),
         )
+        if not self.daemon and self.endpoint.exists():
+            self._attest_daemon()
         return result
+
+    def _attest_daemon(self) -> None:
+        self.daemon["outcome"] = "indeterminate"
+        self.peer = daemon_peer(self.endpoint)
+        witness = self.peer.executable if self.peer is not None else self.binary
+        result = self._run(
+            "native tmux daemon",
+            [
+                "tmux",
+                "-S",
+                str(self.endpoint),
+                "display-message",
+                "-p",
+                "#{version}\t#{socket_path}\t#{pid}",
+            ],
+            executable=witness,
+        )
+        result.check_returncode()
+        version, socket_path, pid = (
+            result.stdout.decode().removesuffix("\n").split("\t")
+        )
+        self.daemon.update(
+            version=version,
+            socket_path=socket_path,
+            pid=pid,
+            witness=str(witness),
+            peer_pid=self.peer.pid if self.peer is not None else None,
+        )
+        expected = (
+            self.version,
+            str(self.endpoint),
+            str(self.peer.pid) if self.peer is not None else pid,
+        )
+        assert (version, socket_path, pid) == expected, (
+            "selected tmux and live daemon disagree"
+        )
+        self.daemon["outcome"] = "observed"
 
     def tmux(self, *args: str) -> str:
         """Read an independent native response at the owned endpoint."""
@@ -150,7 +221,10 @@ class WorkspaceRun:
         cwd: pathlib.Path | None = None,
         variables: dict[str, str] | None = None,
     ) -> subprocess.CompletedProcess[bytes]:
-        """Run the shipped tmuxp entry point with the test's explicit socket."""
+        """Run the shipped tmuxp entry point on its own workspace and socket."""
+        socket_args = (
+            ["-S", str(self.endpoint)] if command in {"load", "freeze"} else []
+        )
         return self._run(
             "tmuxp CLI",
             [
@@ -158,8 +232,7 @@ class WorkspaceRun:
                 "-c",
                 "from tmuxp.cli import cli; cli()",
                 command,
-                "-S",
-                str(self.endpoint),
+                *socket_args,
                 *args,
             ],
             stdin=stdin,
@@ -200,15 +273,26 @@ class WorkspaceRun:
         """Read the pane projection in native index order."""
         return self.tmux("list-panes", "-t", target, "-F", fields).splitlines()
 
+    def send_line(self, pane_id: str, text: str) -> None:
+        """Deliver one literal shell line and submit it on the native socket."""
+        self.tmux("send-keys", "-l", "-t", pane_id, text)
+        self.tmux("send-keys", "-t", pane_id, "Enter")
+
     def save(self, teardown: bool | str) -> None:
         """Retain commands, byte streams and case observations even on errors."""
         self.report_path.write_text(
             json.dumps(
                 {
                     "case": self.case,
-                    "tmux_executable": str(self.selection),
+                    "tmux_executable": str(self.selection) if self.selection else None,
                     "tmux_version": self.version,
+                    "daemon": self.daemon,
                     "explicit_selector": self.requested,
+                    "setup": {
+                        "stage": self.setup_stage,
+                        "outcome": "indeterminate" if self.setup_error else "ready",
+                        "error": self.setup_error,
+                    },
                     "endpoint": str(self.endpoint),
                     "python": platform.python_version(),
                     "tmuxp": tmuxp.__version__,
@@ -232,16 +316,30 @@ def workspace(
     with tempfile.TemporaryDirectory(prefix="tmuxp-fire-", dir="/tmp") as runtime:
         run = WorkspaceRun(tmp_path, pathlib.Path(runtime), request)
         try:
-            version = run.tmux("-V")
-            assert version.startswith("tmux "), version
-            run.version = version.removeprefix("tmux ")
+            try:
+                run.prepare(pathlib.Path(runtime))
+                run.setup_stage = "identify tmux version"
+                version = run.tmux("-V")
+                assert version.startswith("tmux "), version
+                run.version = version.removeprefix("tmux ")
+                run.setup_stage = "ready"
+            except (OSError, subprocess.SubprocessError, AssertionError) as error:
+                run.setup_error = f"{type(error).__name__}: {error}"
+                raise
             yield run
         finally:
             teardown: bool | str = "cleanup did not finish"
             try:
-                teardown = stop_tmux(run.endpoint, lambda: run.tmux("kill-server"))
+                teardown = stop_tmux(
+                    run.endpoint,
+                    lambda: run.tmux("kill-server"),
+                    seen=bool(run.daemon),
+                    peer=run.peer,
+                )
             except (OSError, subprocess.SubprocessError) as error:
                 teardown = f"{type(error).__name__}: {error}"
             finally:
+                if run.peer is not None:
+                    run.peer.close()
                 run.save(teardown)
             assert teardown is True, teardown

@@ -20,7 +20,13 @@ import pytest
 from libtmux.test.retry import retry_until
 
 import tmuxp
-from tests.fixtures.fire_runtime import TIMEOUT, bind_tmux, stop_tmux
+from tests.fixtures.fire_runtime import (
+    TIMEOUT,
+    DaemonPeer,
+    bind_tmux,
+    daemon_peer,
+    stop_tmux,
+)
 
 WORKER = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "fire_worker.py"
 JOBS = {"A": (0, 0), "B": (12, 7)}
@@ -171,9 +177,15 @@ def _run_workspace(
         if key in env
     }
 
-    def native(*args: str) -> bytes:
+    def native(*args: str, executable: pathlib.Path | None = None) -> bytes:
         completed = subprocess.run(
-            [str(invocation), "-S", str(endpoint), *args],
+            [
+                "tmux" if executable is not None else str(invocation),
+                "-S",
+                str(endpoint),
+                *args,
+            ],
+            executable=executable,
             capture_output=True,
             check=False,
             timeout=TIMEOUT,
@@ -246,6 +258,8 @@ def _run_workspace(
         encoding="utf-8",
     )
 
+    peer: DaemonPeer | None = None
+    daemon_seen = False
     try:
         with socket.socket(socket.AF_UNIX) as listener, contextlib.ExitStack() as stack:
             listener.bind(str(control))
@@ -275,11 +289,17 @@ def _run_workspace(
             checks["workspace.load_exit"].observed = loaded.returncode
             facts["tmuxp_stdout_hex"] = loaded.stdout.hex()
             facts["tmuxp_stderr_hex"] = loaded.stderr.hex()
+            daemon_seen = endpoint.exists()
+            if daemon_seen:
+                peer = daemon_peer(endpoint)
             if loaded.returncode:
                 return
 
             daemon = native(
-                "display-message", "-p", "#{version}\t#{pid}\t#{socket_path}"
+                "display-message",
+                "-p",
+                "#{version}\t#{pid}\t#{socket_path}",
+                executable=peer.executable if peer is not None else None,
             )
             daemon_version, daemon_pid, actual_socket = (
                 os.fsdecode(daemon).strip().split("\t")
@@ -293,6 +313,11 @@ def _run_workspace(
                 "pid": int(daemon_pid),
                 "socket": actual_socket,
             }
+            if peer is not None:
+                assert peer.pid == int(daemon_pid), (
+                    "tmux daemon PID disagrees with socket peer"
+                )
+                facts["tmux_daemon"]["executable"] = str(peer.executable)
             checks["workspace.window"].observed = os.fsdecode(
                 native("list-windows", "-a", "-F", "#{session_name}:#{window_name}")
             ).rstrip("\n")
@@ -338,17 +363,34 @@ def _run_workspace(
 
             _observe_panes(directory, native, targets, connected, facts, checks)
     finally:
-        _teardown_server(endpoint, native, checks["workspace.socket_removed"])
+        try:
+            _teardown_server(
+                endpoint,
+                native,
+                checks["workspace.socket_removed"],
+                seen=daemon_seen,
+                peer=peer,
+            )
+        finally:
+            if peer is not None:
+                peer.close()
 
 
 def _teardown_server(
-    endpoint: pathlib.Path, native: t.Callable[..., bytes], check: Check
+    endpoint: pathlib.Path,
+    native: t.Callable[..., bytes],
+    check: Check,
+    *,
+    seen: bool,
+    peer: DaemonPeer | None,
 ) -> None:
     try:
-        check.observed = stop_tmux(endpoint, lambda: native("kill-server"))
+        check.observed = stop_tmux(
+            endpoint, lambda: native("kill-server"), seen=seen, peer=peer
+        )
         if not check.observed:
             check.error = True
-            check.detail = "owned tmux socket did not close"
+            check.detail = "could not verify owned tmux daemon stopped"
     except (OSError, subprocess.SubprocessError) as error:
         check.error = True
         check.detail = f"{type(error).__name__}: {error}"
