@@ -215,7 +215,9 @@ def test_freeze_restores_distinct_directories_with_spaces(
     paths = [workspace.directory / name for name in ("code checkout", "build queue")]
     _source_paths(workspace, paths)
     frozen = _freeze(workspace)
-    workspace.load(frozen, flags=("-s", "restored"))
+    launch = workspace.endpoint.parent.resolve() / "restore"
+    launch.mkdir()
+    workspace.load(frozen, flags=("-s", "restored"), cwd=launch)
     actual = _probe_shell_directories(workspace, "restored:build")
     try:
         workspace.observe(
@@ -230,7 +232,7 @@ def test_freeze_restores_distinct_directories_with_spaces(
             f"cd {path}" in transcript
             for path, transcript in zip(paths, transcripts, strict=True)
         )
-        if unquoted_commands and actual == [str(workspace.directory)] * len(paths):
+        if unquoted_commands and actual == [str(launch)] * len(paths):
             raise UnquotedFreezeDirectory(str(error)) from error
         raise
 
