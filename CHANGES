@@ -50,6 +50,23 @@ raised `KeyError(0)` in the IPython parser. CI now checks the CLI, documentation
 extensions, tests and build helpers with ty.
 ([#1120](https://github.com/tmux-python/tmuxp/pull/1120))
 
+### What's new
+
+#### Pane titles (#1047)
+
+Workspace configs can label panes natively: session-level
+`enable_pane_titles`, `pane_title_position`, and `pane_title_format`
+turn on tmux's pane border titles, and a pane-level `title` names
+individual panes — replacing the escape-sequence workaround previously
+required. See {ref}`top-level` for examples.
+
+#### New window keys: `synchronize`, `shell_command_after`, `clear` (#1047)
+
+`synchronize` sets the final pane synchronization state while tmuxp keeps
+setup and post-build commands isolated per pane; `shell_command_after` runs
+commands in every pane after the window is built; `clear: true` clears each
+pane once its commands complete. See {ref}`top-level`.
+
 ## tmuxp 1.84.0 (2026-11-28)
 
 tmuxp 1.84.0 updates libtmux to 0.70.0. `tmuxp shell` no longer writes
