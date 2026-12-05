@@ -32,6 +32,7 @@ from tmuxp.workspace.loader import expandshell
 if t.TYPE_CHECKING:
     from collections.abc import Generator
 
+    from tmuxp.types import WorkspaceConfig
     from tmuxp.workspace.builder.protocol import WorkspaceBuilderProtocol
 
 WORKSPACE_BUILDERS_GROUP = "tmuxp.workspace_builders"
@@ -39,7 +40,7 @@ WORKSPACE_BUILDERS_GROUP = "tmuxp.workspace_builders"
 
 
 def resolve_builder_paths(
-    session_config: dict[str, t.Any],
+    session_config: WorkspaceConfig | dict[str, t.Any],
     workspace_file: str | os.PathLike[str] | None = None,
 ) -> list[pathlib.Path]:
     """Resolve and validate trusted ``workspace_builder_paths`` import roots.
@@ -257,7 +258,7 @@ def _validate_builder(obj: t.Any, target: str) -> None:
 
 
 def resolve_builder_class(
-    session_config: dict[str, t.Any],
+    session_config: WorkspaceConfig | dict[str, t.Any],
 ) -> type[WorkspaceBuilderProtocol]:
     """Resolve the workspace builder class selected by ``session_config``.
 

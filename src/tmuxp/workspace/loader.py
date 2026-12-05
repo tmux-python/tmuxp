@@ -7,16 +7,10 @@ import os
 import pathlib
 import typing as t
 
-if t.TYPE_CHECKING:
-
-    class _ShellCommand(t.TypedDict):
-        cmd: str
-        enter: t.NotRequired[bool]
-        sleep_before: t.NotRequired[float]
-        sleep_after: t.NotRequired[float]
-
-
 logger = logging.getLogger(__name__)
+
+if t.TYPE_CHECKING:
+    from tmuxp.types import ShellCommandConfig, WorkspaceConfig
 
 
 def expandshell(value: str) -> str:
@@ -38,12 +32,14 @@ def expandshell(value: str) -> str:
 
 
 def _expand_shell_commands(
-    raw: str | list[str | _ShellCommand | None] | None,
-) -> list[str | _ShellCommand | None]:
+    raw: str | list[str | ShellCommandConfig | None] | None,
+) -> list[str | ShellCommandConfig | None]:
     """Expand string shorthands and update existing command dictionaries in place."""
     if raw is None:
         return []
-    commands: list[str | _ShellCommand | None] = [raw] if isinstance(raw, str) else raw
+    commands: list[str | ShellCommandConfig | None] = (
+        [raw] if isinstance(raw, str) else raw
+    )
     if not commands or (len(commands) == 1 and commands[0] in (None, "blank", "pane")):
         return []
     for index, command in enumerate(commands):
@@ -58,7 +54,7 @@ def _expand_shell_commands(
 
 
 def expand_cmd(
-    p: dict[str, t.Any] | str | list[str | _ShellCommand | None] | None,
+    p: dict[str, t.Any] | str | list[str | ShellCommandConfig | None] | None,
 ) -> dict[str, t.Any]:
     """Resolve shell variables and expand shorthands in a tmuxp config mapping."""
     if isinstance(p, dict):
@@ -72,7 +68,7 @@ def expand_cmd(
 
 
 def expand(
-    workspace_dict: dict[str, t.Any],
+    workspace_dict: WorkspaceConfig | dict[str, t.Any],
     cwd: pathlib.Path | str | None = None,
     parent: t.Any | None = None,
 ) -> dict[str, t.Any]:
@@ -112,46 +108,47 @@ def expand(
         "expanding workspace config",
         extra={"tmux_session": workspace_dict.get("session_name", "")},
     )
+    raw = t.cast("dict[str, t.Any]", workspace_dict)
 
     # Note: cli.py will expand workspaces relative to project's workspace directory
     # for the first cwd argument.
     cwd = pathlib.Path().cwd() if not cwd else pathlib.Path(cwd)
 
-    if "session_name" in workspace_dict:
-        workspace_dict["session_name"] = expandshell(workspace_dict["session_name"])
-    if "window_name" in workspace_dict:
-        workspace_dict["window_name"] = expandshell(workspace_dict["window_name"])
-    if "environment" in workspace_dict:
-        for key in workspace_dict["environment"]:
-            val = workspace_dict["environment"][key]
+    if "session_name" in raw:
+        raw["session_name"] = expandshell(raw["session_name"])
+    if "window_name" in raw:
+        raw["window_name"] = expandshell(raw["window_name"])
+    if "environment" in raw:
+        for key in raw["environment"]:
+            val = raw["environment"][key]
             val = expandshell(val)
             if any(val.startswith(a) for a in [".", "./"]):
                 val = str(cwd / val)
-            workspace_dict["environment"][key] = val
-    if "global_options" in workspace_dict:
-        for key in workspace_dict["global_options"]:
-            val = workspace_dict["global_options"][key]
+            raw["environment"][key] = val
+    if "global_options" in raw:
+        for key in raw["global_options"]:
+            val = raw["global_options"][key]
             if isinstance(val, str):
                 val = expandshell(val)
                 if any(val.startswith(a) for a in [".", "./"]):
                     val = str(cwd / val)
-            workspace_dict["global_options"][key] = val
-    if "options" in workspace_dict:
-        for key in workspace_dict["options"]:
-            val = workspace_dict["options"][key]
+            raw["global_options"][key] = val
+    if "options" in raw:
+        for key in raw["options"]:
+            val = raw["options"][key]
             if isinstance(val, str):
                 val = expandshell(val)
                 if any(val.startswith(a) for a in [".", "./"]):
                     val = str(cwd / val)
-            workspace_dict["options"][key] = val
+            raw["options"][key] = val
 
     # Any workspace section, session, window, pane that can contain the
     # 'shell_command' value
-    if "start_directory" in workspace_dict:
-        workspace_dict["start_directory"] = expandshell(
-            workspace_dict["start_directory"],
+    if "start_directory" in raw:
+        raw["start_directory"] = expandshell(
+            raw["start_directory"],
         )
-        start_path = workspace_dict["start_directory"]
+        start_path = raw["start_directory"]
         if any(start_path.startswith(a) for a in [".", "./"]):
             # if window has a session, or pane has a window with a
             # start_directory of . or ./, make sure the start_directory can be
@@ -164,43 +161,38 @@ def expand(
 
             start_path = str((cwd / start_path).resolve(strict=False))
 
-            workspace_dict["start_directory"] = start_path
+            raw["start_directory"] = start_path
 
-    if "before_script" in workspace_dict:
-        workspace_dict["before_script"] = expandshell(workspace_dict["before_script"])
-        if any(workspace_dict["before_script"].startswith(a) for a in [".", "./"]):
-            workspace_dict["before_script"] = str(cwd / workspace_dict["before_script"])
+    if "before_script" in raw:
+        raw["before_script"] = expandshell(raw["before_script"])
+        if any(raw["before_script"].startswith(a) for a in [".", "./"]):
+            raw["before_script"] = str(cwd / raw["before_script"])
 
-    if "shell_command" in workspace_dict and isinstance(
-        workspace_dict["shell_command"],
+    if "shell_command" in raw and isinstance(
+        raw["shell_command"],
         str,
     ):
-        workspace_dict["shell_command"] = [workspace_dict["shell_command"]]
+        raw["shell_command"] = [raw["shell_command"]]
 
-    if "shell_command_before" in workspace_dict:
-        shell_command_before = workspace_dict["shell_command_before"]
+    if "shell_command_before" in raw:
+        shell_command_before = raw["shell_command_before"]
 
-        workspace_dict["shell_command_before"] = expand_cmd(shell_command_before)
+        raw["shell_command_before"] = expand_cmd(shell_command_before)
 
     # recurse into window and pane workspace items
-    if "windows" in workspace_dict:
-        workspace_dict["windows"] = [
-            expand(window, parent=workspace_dict)
-            for window in workspace_dict["windows"]
-        ]
-    elif "panes" in workspace_dict:
-        pane_dicts = workspace_dict["panes"]
+    if "windows" in raw:
+        raw["windows"] = [expand(window, parent=raw) for window in raw["windows"]]
+    elif "panes" in raw:
+        pane_dicts = raw["panes"]
         for pane_idx, pane_dict in enumerate(pane_dicts):
             pane_dicts[pane_idx] = {}
             pane_dicts[pane_idx].update(expand_cmd(pane_dict))
-        workspace_dict["panes"] = [
-            expand(pane, parent=workspace_dict) for pane in pane_dicts
-        ]
+        raw["panes"] = [expand(pane, parent=raw) for pane in pane_dicts]
 
-    return workspace_dict
+    return raw
 
 
-def trickle(workspace_dict: dict[str, t.Any]) -> dict[str, t.Any]:
+def trickle(workspace_dict: WorkspaceConfig | dict[str, t.Any]) -> dict[str, t.Any]:
     """Return a dict with "trickled down" / inherited workspace values.
 
     This will only work if workspace has been expanded to full form with
@@ -223,15 +215,16 @@ def trickle(workspace_dict: dict[str, t.Any]) -> dict[str, t.Any]:
         "trickling down workspace defaults",
         extra={"tmux_session": workspace_dict.get("session_name", "")},
     )
+    raw = t.cast("dict[str, t.Any]", workspace_dict)
 
     # prepends a pane's ``shell_command`` list with the window and sessions'
     # ``shell_command_before``.
 
-    session_start_directory = workspace_dict.get("start_directory")
+    session_start_directory = raw.get("start_directory")
 
-    suppress_history = workspace_dict.get("suppress_history")
+    suppress_history = raw.get("suppress_history")
 
-    for window_dict in workspace_dict["windows"]:
+    for window_dict in raw["windows"]:
         # Prepend start_directory to relative window commands
         if session_start_directory:
             if "start_directory" not in window_dict:
@@ -258,9 +251,9 @@ def trickle(workspace_dict: dict[str, t.Any]) -> dict[str, t.Any]:
             commands_before = []
 
             # Prepend shell_command_before to commands
-            if "shell_command_before" in workspace_dict:
+            if "shell_command_before" in raw:
                 commands_before.extend(
-                    workspace_dict["shell_command_before"]["shell_command"],
+                    raw["shell_command_before"]["shell_command"],
                 )
             if "shell_command_before" in window_dict:
                 commands_before.extend(
@@ -277,4 +270,4 @@ def trickle(workspace_dict: dict[str, t.Any]) -> dict[str, t.Any]:
             window_dict["panes"][pane_idx]["shell_command"] = commands_before
             # pane_dict['shell_command'] = commands_before
 
-    return workspace_dict
+    return raw
