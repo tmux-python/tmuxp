@@ -189,7 +189,7 @@ exclude_lines = [
 python-version = "3.11"
 
 [tool.ty.src]
-include = ["src", "tests", "docs", "scripts", ".github/scripts", "conftest.py"]
+include = ["src", "tests", "docs", ".github/scripts", "conftest.py"]
 
 [tool.ty.rules]
 dynamic-function-decorator-return = "error"

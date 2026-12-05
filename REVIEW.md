@@ -32,12 +32,12 @@ Do not `BLOCK` against `<base>:REVIEW.md`'s prior owner row when a pull request 
 - **Mutating caller or default workspace dictionaries in place**: Copy input mappings before expanding trickledown session/window/pane defaults in `loader.py` and `ConfigReader`.
 - **Silent partial multi-step build state**: `WorkspaceBuilder` creates sessions, windows, panes, options, and plugin hooks sequentially. When step `N` or a plugin hook fails after creating tmux objects, ensure callers learn whether a live session already exists on the server before retrying or detaching.
 - **Fixed `time.sleep()` waits in tests or builders**: Use `retry_until` (`libtmux.test.retry`) or deterministic tmux state queries against an isolated `tmux -L` server.
-- **Unpinned upstream workarounds**: Record temporary `libtmux`, `PyYAML`, or `tmux` version workarounds in `.github/workarounds.toml` verified by `scripts/check_workarounds.py`.
+- **Unpinned upstream workarounds**: Record temporary `libtmux`, `PyYAML`, or `tmux` version workarounds in `.github/workarounds.toml` verified by the shared `check-workarounds` action in CI.
 
 ## 2. Regression baseline and decision
 
 1. For bug fixes and behavioral changes, reproduce the failure on `<base>` (or on `<pre_fix_head>` when fixing a defect introduced earlier in the same open pull request) through the public CLI or `WorkspaceBuilder` / `loader` entry point, checking sibling subcommands (`load`, `freeze`, `convert`, `import_config`).
-2. Verify the production-only revert check fails the new test inside the real owner call (for behavioral changes), then run `uv run ruff check . .github/scripts`, `uv run ruff format . .github/scripts --check`, `uv run ty check`, `uv run py.test`, and `PYTHONDONTWRITEBYTECODE=1 uv run python -B scripts/check_workarounds.py`.
+2. Verify the production-only revert check fails the new test inside the real owner call (for behavioral changes), then run `uv run ruff check . .github/scripts`, `uv run ruff format . .github/scripts --check`, `uv run ty check`, `uv run py.test`, and the shared `libtmux/.github/actions/check-workarounds` action, which CI runs.
 3. Emit `BLOCK` or `NO FINDINGS` (plus optional non-blocking `NOTE` items). Before emitting `BLOCK` on placement, weigh the strongest boundary-adapter or ownership-transfer counter-case and state a concrete test, command, or code observation that would prove the finding wrong.
 
 ## 3. Verdict

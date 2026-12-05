@@ -19,7 +19,7 @@ jobs:
           enable-cache: true
       - run: uv sync --frozen --all-extras --dev
       - run: uv run --no-sync ty check --python-version "$UV_PYTHON"
-      - run: PYTHONDONTWRITEBYTECODE=1 uv run --no-sync python -B scripts/check_workarounds.py
+      - uses: libtmux/.github/actions/check-workarounds@22703e1b8ee1c176ca72d9ffc9520f2ca0ce3a85 # main
 
   build:
     # Don't run twice for internal PRs from our own repo
