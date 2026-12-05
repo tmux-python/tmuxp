@@ -1,6 +1,8 @@
 # Code and architecture review (`tmux-python/tmuxp`)
 
-Posture: `experimental` (declarative workspace manager and CLI built on `libtmux`; fix asymmetric or leaky boundaries at the owning module and update callers, docs, and `CHANGES` in the same diff).
+Posture: `stable` (declarative workspace manager and CLI built on `libtmux`; fix asymmetric or leaky boundaries at the owning module and update callers, docs, and `CHANGES` in the same diff; keep released workspace files and CLI behavior working, or ship a deprecation path).
+
+[Posture](https://github.com/tmux-python/.github/blob/HEAD/CONTRIBUTING.md#posture) defines `experimental`, `stable` and `private`.
 
 Review the complete change against `<base>`, including untracked files. Report all findings in one pass without editing files. [Writing conventions](.github/WRITING.md) · [Contributing gates](.github/CONTRIBUTING.md) · [AI policy](https://github.com/tmux-python/.github/blob/HEAD/AI_POLICY.md).
 
@@ -37,3 +39,13 @@ Do not `BLOCK` against `<base>:REVIEW.md`'s prior owner row when a pull request 
 1. For bug fixes and behavioral changes, reproduce the failure on `<base>` (or on `<pre_fix_head>` when fixing a defect introduced earlier in the same open pull request) through the public CLI or `WorkspaceBuilder` / `loader` entry point, checking sibling subcommands (`load`, `freeze`, `convert`, `import_config`).
 2. Verify the production-only revert check fails the new test inside the real owner call (for behavioral changes), then run `uv run ruff check . .github/scripts`, `uv run ruff format . .github/scripts --check`, `uv run ty check`, `uv run py.test`, and `PYTHONDONTWRITEBYTECODE=1 uv run python -B scripts/check_workarounds.py`.
 3. Emit `BLOCK` or `NO FINDINGS` (plus optional non-blocking `NOTE` items). Before emitting `BLOCK` on placement, weigh the strongest boundary-adapter or ownership-transfer counter-case and state a concrete test, command, or code observation that would prove the finding wrong.
+
+## 3. Verdict
+
+These rules decide which findings block.
+
+- **Base run**: A finding that code misbehaves shows its check run on `<base>` and on the change, with one line of output from each.
+- **Existing and separate**: Behavior `<base>` already has does not block. Report it as a `NOTE`, unless the change adds a promise the behavior breaks; then the broken promise is the finding.
+- **Unverified**: A gate nobody ran is unverified. Name the command that would run it. It holds the merge until someone runs it, and it does not make the verdict `BLOCK`.
+- **Behavior defects**: A behavior defect blocks when a caller can reach it in a supported environment, or when it breaks a promise in the pull request description, a docstring, help text or the changelog. Otherwise it is a `NOTE`.
+- **Checks and claims**: A weakened check, a rule written in a second place and a behavior claimed as tested with no test that bites block whether or not a caller reaches them.
