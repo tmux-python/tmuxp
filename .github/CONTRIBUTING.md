@@ -131,7 +131,40 @@ silently removes a test, are in
 [WRITING.md](WRITING.md#documented-examples-that-run).
 
 Before claiming a test or a gate works, show it failing. A gate that has
-never been red is an assumption.
+never been red is an assumption. For bug fixes and behavioral changes,
+verify new or updated `pytest` regressions fail inside the real owner
+call when modified production files are restored to `<base>` and newly
+added production files are removed temporarily:
+
+```console
+$ : "${BITE_TEST:?set BITE_TEST to the regression test}" && \
+  wt=$(mktemp -d) && \
+  git worktree add --quiet --detach "$wt" HEAD && \
+  ( cd "$wt" && \
+    base=${BITE_BASE:-origin/master} && \
+    git diff --name-only --no-renames "$base" HEAD | \
+    grep -E '\.py$' | \
+    grep -Ev '(^|/)tests?/|(^|/)conftest\.py$|(^|/)test_[^/]*\.py$|_test\.py$' \
+      > bite.files && \
+    git restore --source="$base" --worktree \
+      --pathspec-from-file=bite.files && \
+    { uv run pytest -rf "$BITE_TEST" 2>&1 | tee bite.log; \
+      grep -E '^FAILED ' bite.log | \
+        grep -F -- "$BITE_TEST" | \
+        grep -Ev 'ImportError|ModuleNotFoundError'; } ); \
+  bite=$?; \
+  git worktree remove --force "$wt"; \
+  test "$bite" -eq 0
+```
+
+This runs in a disposable `git worktree` at `HEAD`, so the checkout and any
+uncommitted edit stay untouched; commit the change first. Set `BITE_TEST` to a
+pytest node id such as `tests/test_x.py::test_name`. `BITE_BASE` defaults to
+`origin/master`; set it to the pre-fix commit when the defect was introduced
+earlier in the same pull request. The command succeeds only when the runner
+reports that test as failed, and it prints the failure line. A missing runner,
+a build error or an import error prints no such line, so it is not a bite.
+Check that the printed failure is the assertion that describes the defect.
 
 ### Imports and typing
 
@@ -333,6 +366,8 @@ and the CI publish to PyPI — is in
 [Releasing](../docs/project/releasing.md).
 
 ## Pull requests
+
+Use [REVIEW.md](../REVIEW.md) for design and pull request review.
 
 One subject per pull request. Unrelated cleanup found along the way belongs
 in its own commit, and usually in its own pull request.

@@ -27,6 +27,8 @@ was asked for.
 - Documentation, user-facing text, `CHANGES`, release notes, commit messages,
   docstrings, and source comments:
   [.github/WRITING.md](.github/WRITING.md)
+- Design, planning, and pull request review decisions:
+  [REVIEW.md](REVIEW.md)
 - Environment, the gates, tests, documentation builds, releases, and pull
   requests: [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md)
 
@@ -48,6 +50,8 @@ live in [src/tmuxp/AGENTS.md](src/tmuxp/AGENTS.md).
   for every change to the public API, CLI, configuration, or output.
 - A passing gate is evidence only once it has been shown capable of failing.
   Pair a new test with a deliberate break that proves it bites.
+- Before planning code changes, check the owning module and sibling entry
+  points against [REVIEW.md](REVIEW.md).
 
 ## Python typing
 
@@ -75,6 +79,11 @@ or suppress a diagnostic solely to make the checker pass.
 - A workspace file is YAML or JSON; values trickle down session → window →
   pane, so a key set at the session level is a default a window or pane can
   override.
+- Tests get tmux from libtmux's pytest plugin. The `server` and `session`
+  fixtures give an isolated server and a session on it, `TestServer` builds
+  further independent servers, and overriding `session_params` changes how
+  the session is created. Use them in place of hand-built tmux setup or
+  teardown.
 
 ## References
 

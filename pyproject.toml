@@ -223,6 +223,8 @@ extend-select = [
   "RUF", # Ruff-specific rules
   "D", # pydocstyle
   "FA100", # future annotations
+  "PGH003", # specific type-ignore codes
+  "PGH004", # specific noqa codes
 ]
 ignore = [
   "COM812", # missing trailing comma, ruff format conflict
