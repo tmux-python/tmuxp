@@ -46,7 +46,7 @@ def _publish(path: pathlib.Path, data: bytes) -> None:
 
 
 def record_exit(variant: str, status: str) -> None:
-    """Publish the receipt and finish with the shell's original status."""
+    """Publish the command receipt and record the shell's original status."""
     original = status.encode("ascii") + b"\n"
     if variant != "missing-exit":
         data = {

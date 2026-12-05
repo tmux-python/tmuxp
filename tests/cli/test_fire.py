@@ -65,6 +65,7 @@ def _required_checks(directory: pathlib.Path) -> dict[str, Check]:
         "workspace.daemon_version": Check(
             "tmux display-message", "selected tmux version"
         ),
+        "workspace.daemon_socket": Check("tmux display-message", "owned server socket"),
         "workspace.window": Check("tmux list-windows", "fire:jobs"),
         "workspace.pane_count": Check("tmux list-panes", 2),
         "workspace.equal_captures": Check("tmux capture-pane before exit", True),
@@ -166,6 +167,7 @@ def _run_workspace(
     endpoint = runtime / "tmux.sock"
     control = runtime / "worker.sock"
     facts["socket_path"] = str(endpoint)
+    checks["workspace.daemon_socket"].expected = str(endpoint.resolve())
     env = os.environ.copy()
     for name in (
         "TMUX",
@@ -182,16 +184,17 @@ def _run_workspace(
         SHELL="/bin/sh",
         TMUXP_DETECT_TERMINAL_SIZE="0",
     )
+    search_path = [str(pathlib.Path(path).absolute()) for path in os.get_exec_path()]
+    invocation = tmux
     if requested:
-        # The CLI looks up tmux on PATH. Pin that lookup for explicit selectors.
+        # Both clients use the same name, including when the selected file is renamed.
         commands = runtime / "bin"
         commands.mkdir()
-        (commands / "tmux").symlink_to(tmux)
-        env["PATH"] = str(commands)
-    else:
-        env["PATH"] = os.pathsep.join(
-            str(pathlib.Path(path).absolute()) for path in os.get_exec_path()
-        )
+        invocation = commands / "tmux"
+        invocation.symlink_to(tmux)
+        search_path.insert(0, str(commands))
+    env["PATH"] = os.pathsep.join(search_path)
+    facts["tmux_invocation"] = str(invocation)
     facts["terminal_environment"] = {
         key: env[key]
         for key in ("TERM", "LC_ALL", "LC_CTYPE", "LANG", "SHELL")
@@ -200,7 +203,7 @@ def _run_workspace(
 
     def native(*args: str) -> bytes:
         completed = subprocess.run(
-            [str(tmux), "-S", str(endpoint), *args],
+            [str(invocation), "-S", str(endpoint), *args],
             capture_output=True,
             check=False,
             timeout=TIMEOUT,
@@ -312,6 +315,9 @@ def _run_workspace(
                 os.fsdecode(daemon).strip().split("\t")
             )
             checks["workspace.daemon_version"].observed = daemon_version
+            checks["workspace.daemon_socket"].observed = str(
+                pathlib.Path(actual_socket).resolve()
+            )
             facts["tmux_daemon"] = {
                 "version": daemon_version,
                 "pid": int(daemon_pid),
@@ -511,8 +517,8 @@ def test_fire_detached_workspace(
     path = directory / "fire.json"
     request.node.add_report_section("call", "FIRE evidence", str(path))
     try:
-        # UNIX sockets have a smaller path limit than pytest's workspace files.
-        with tempfile.TemporaryDirectory(prefix="tmuxp-fire-") as runtime:
+        # Keep socket paths short even if pytest's base and TMPDIR are long.
+        with tempfile.TemporaryDirectory(prefix="tmuxp-fire-", dir="/tmp") as runtime:
             _run_workspace(directory, pathlib.Path(runtime), variant, facts, checks)
     except (AssertionError, OSError, ValueError, subprocess.SubprocessError) as error:
         facts["observer_error"] = f"{type(error).__name__}: {error}"
