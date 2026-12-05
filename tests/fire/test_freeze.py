@@ -166,10 +166,16 @@ def _source_paths(workspace: WorkspaceRun, paths: list[pathlib.Path]) -> None:
     _session(workspace, directory=paths[0])
     for path in paths[1:]:
         workspace.tmux("split-window", "-t", "source:build", "-d", "-c", str(path))
+    expected = [str(path) for path in paths]
+    workspace.observe(
+        "source shells report their launch directories",
+        _probe_shell_directories(workspace, "source:build"),
+        expected,
+    )
     workspace.observe(
         "live source pane directories",
         workspace.panes("source:build", "#{pane_current_path}"),
-        [str(path) for path in paths],
+        expected,
     )
 
 
