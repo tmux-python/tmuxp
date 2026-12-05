@@ -184,19 +184,25 @@ functions in a new one.
 ### Detached workspace FIRE test
 
 ```console
-$ uv run pytest tests/cli/test_fire.py
+$ uv run pytest tests/cli/test_fire.py --basetemp .pytest_cache/fire-workspace
 ```
 
-The test runs `tmuxp load -d` against a private tmux server and then checks
-where both commands started and which pane received each input token. It
-holds each command open while native tmux captures the row and records the
-pane bytes. Both captures show `done`. The byte records contain different
-progress messages.
+The test loads a detached workspace into a private tmux server. Both jobs
+must receive their literal input before either job can exit. The runner
+compares the pane captures and closes each byte tap before it releases the
+jobs. Both captures show `done`, while the taps contain different progress
+messages. The shell receipts give exit statuses 0 and 7 with the same pane
+shells still alive.
 
-The pane shells record their commands' exit statuses, 0 and 7, after the
-test releases them. The shells stay alive. The `command_exit[B]` check
-rejects a substituted zero and reports a missing receipt as indeterminate.
-The test uses native tmux and Python's standard library for observation.
+Open each variant's `fire.json` under `.pytest_cache/fire-workspace` to see
+the expected and observed values, their sources and the verdict. The
+workspace and pre-exit byte records sit alongside it. The control variants
+substitute a zero, withhold the receipt, and publish empty or malformed
+receipts. Each exercises the same live collection path.
+
+Set `LIBTMUX_TEST_TMUX` to select the executable used by both the CLI and
+the native observer. If the variable is unset, the test uses `tmux` from
+`PATH`. An invalid explicit selection fails before workspace load.
 [FIRE reference case](https://github.com/tmux-python/libtmux/issues/956#issuecomment-7428832740)
 
 ### Rerun on file change
