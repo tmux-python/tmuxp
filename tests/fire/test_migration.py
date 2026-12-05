@@ -566,9 +566,16 @@ def test_import_accepts_default_output_format_and_loads_yaml(
     dest = _import(
         workspace, "teamocil", source, prefix="\ny\n", destination="imported.yaml"
     )
+    document = dest.read_text()
+    node = yaml.compose(document, Loader=yaml.SafeLoader)
+    workspace.observe(
+        "default import uses a YAML block mapping",
+        isinstance(node, yaml.MappingNode) and node.flow_style is False,
+        True,
+    )
     workspace.observe(
         "default YAML data",
-        yaml.safe_load(dest.read_text())["session_name"],
+        yaml.safe_load(document)["session_name"],
         "imported",
     )
     workspace.load(dest)
