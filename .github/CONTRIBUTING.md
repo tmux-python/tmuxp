@@ -183,8 +183,11 @@ functions in a new one.
 
 ### Detached workspace FIRE test
 
+Choose a fresh base directory for the run. Pytest clears an existing base
+directory before it runs the tests.
+
 ```console
-$ uv run pytest tests/cli/test_fire.py --basetemp .pytest_cache/fire-workspace
+$ uv run pytest tests/cli/test_fire.py --basetemp fire-workspace-evidence
 ```
 
 The test loads a detached workspace into a private tmux server. Both jobs
@@ -194,7 +197,7 @@ jobs. Both captures show `done`, while the taps contain different progress
 messages. The shell receipts give exit statuses 0 and 7 with the same pane
 shells still alive.
 
-Open each variant's `fire.json` under `.pytest_cache/fire-workspace` to see
+Open each variant's `fire.json` under `fire-workspace-evidence` to see
 the expected and observed values, their sources and the verdict. The
 workspace and pre-exit byte records sit alongside it. The control variants
 substitute a zero, withhold the receipt, and publish empty or malformed
