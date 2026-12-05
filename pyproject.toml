@@ -189,7 +189,7 @@ exclude_lines = [
 python-version = "3.11"
 
 [tool.ty.src]
-include = ["src", "tests", "docs", ".github/scripts", "conftest.py"]
+include = ["src", "tests", "docs", "scripts", ".github/scripts", "conftest.py"]
 
 [tool.ty.rules]
 dynamic-function-decorator-return = "error"
@@ -223,6 +223,8 @@ extend-select = [
   "RUF", # Ruff-specific rules
   "D", # pydocstyle
   "FA100", # future annotations
+  "PGH003", # specific type-ignore codes
+  "PGH004", # specific noqa codes
 ]
 ignore = [
   "COM812", # missing trailing comma, ruff format conflict
