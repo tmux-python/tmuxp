@@ -50,6 +50,26 @@ raised `KeyError(0)` in the IPython parser. CI now checks the CLI, documentation
 extensions, tests and build helpers with ty.
 ([#1120](https://github.com/tmux-python/tmuxp/pull/1120))
 
+### What's new
+
+#### Faster pane-readiness polling (#1040)
+
+When the classic builder waits for a pane's shell to draw its prompt, it now
+polls every 10ms instead of every 50ms. tmux's shell-ready latency typically
+lands in the 50-150ms band, so the finer interval notices readiness sooner and
+shortens workspace loads that wait on the prompt, with no change to the
+readiness condition itself.
+
+### Development
+
+#### Centralized set-option dispatch (#1040)
+
+The classic builder now applies session, global, per-window, and post-build
+window options through one internal entry point instead of four separate loops.
+It still issues one `set-option` per option, so behavior is unchanged; the
+shared, batch-shaped entry point exists so a future libtmux batching API can cut
+the per-option round-trips without revisiting the call sites.
+
 ## tmuxp 1.84.0 (2026-11-28)
 
 tmuxp 1.84.0 updates libtmux to 0.70.0. `tmuxp shell` no longer writes
