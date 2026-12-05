@@ -181,6 +181,24 @@ functions in a new one.
   (`record.tmux_exit_code == 0`, not `"exit code 0" in caplog.text`).
   `caplog.record_tuples` cannot access `extra` fields.
 
+### Detached workspace FIRE test
+
+```console
+$ uv run pytest tests/cli/test_fire.py
+```
+
+The test runs `tmuxp load -d` against a private tmux server and then checks
+where both commands started and which pane received each input token. It
+holds each command open while native tmux captures the row and records the
+pane bytes. Both captures show `done`. The byte records contain different
+progress messages.
+
+The pane shells record their commands' exit statuses, 0 and 7, after the
+test releases them. The shells stay alive. The `command_exit[B]` check
+rejects a substituted zero and reports a missing receipt as indeterminate.
+The test uses native tmux and Python's standard library for observation.
+[FIRE reference case](https://github.com/tmux-python/libtmux/issues/956#issuecomment-7428832740)
+
 ### Rerun on file change
 
 ```console
