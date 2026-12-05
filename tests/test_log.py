@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import logging
 import sys
 
@@ -11,6 +12,7 @@ from tmuxp.log import (
     LEVEL_COLORS,
     DebugLogFormatter,
     LogFormatter,
+    setup_logger,
     tmuxp_echo,
 )
 
@@ -103,3 +105,27 @@ def test_tmuxp_echo_none_is_no_op(capsys: pytest.CaptureFixture[str]) -> None:
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err == ""
+
+
+def test_setup_logger_replaces_closed_stream_handler(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """setup_logger() discards closed StreamHandlers before attaching a new one."""
+    test_logger = logging.getLogger("tmuxp.test.closed_stream")
+    test_logger.handlers.clear()
+    test_logger.propagate = False
+    closed_stream = io.StringIO()
+    stale_handler = logging.StreamHandler(closed_stream)
+    test_logger.addHandler(stale_handler)
+    closed_stream.close()
+
+    try:
+        setup_logger(logger=test_logger, level="INFO")
+        test_logger.info("workspace loading")
+    finally:
+        test_logger.handlers.clear()
+
+    captured = capsys.readouterr()
+    assert "--- Logging error ---" not in captured.err
+    assert "Traceback" not in captured.err
+    assert "workspace loading" in captured.err
