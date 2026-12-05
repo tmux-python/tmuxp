@@ -56,47 +56,16 @@ jobs:
       - name: Install dependencies
         run: uv sync --all-extras --dev
 
-      - name: Install tmux build and runtime dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends \
-            autoconf automake bison build-essential libevent-dev \
-            libncurses-dev libutempter-dev pkg-config
-
-      - name: Identify tmux source and build environment
-        id: tmux-build
-        run: uv run python .github/scripts/tmux_build.py plan "$TMUX_VERSION"
-        env:
-          TMUX_VERSION: ${{ matrix.tmux-version }}
-
-      - name: Restore tmux ${{ matrix.tmux-version }}
-        id: tmux-build-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Setup tmux ${{ matrix.tmux-version }}
+        uses: libtmux/setup-tmux@96c8f0d575eae62d1c3419ef919b69ecc43f3cac # v0.1.0
         with:
-          path: ${{ steps.tmux-build.outputs.prefix }}
-          key: ${{ steps.tmux-build.outputs.key }}
-
-      - name: Validate or rebuild tmux ${{ matrix.tmux-version }}
-        run: uv run python .github/scripts/tmux_build.py prepare "$TMUX_VERSION"
-        env:
-          TMUX_VERSION: ${{ matrix.tmux-version }}
-          CACHE_HIT: ${{ steps.tmux-build-cache.outputs.cache-hit }}
-
-      - name: Save validated tmux ${{ matrix.tmux-version }}
-        if: steps.tmux-build-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.tmux-build.outputs.prefix }}
-          key: ${{ steps.tmux-build.outputs.key }}
-
-      - name: Test native cache recovery
-        run: uv run pytest .github/scripts/test_tmux_build.py --reruns=0
+          version: ${{ matrix.tmux-version }}
 
       - name: Lint with ruff check
-        run: uv run ruff check . .github/scripts
+        run: uv run ruff check .
 
       - name: Format with ruff format
-        run: uv run ruff format . .github/scripts --check
+        run: uv run ruff format . --check
 
       - name: Print python versions
         run: |
