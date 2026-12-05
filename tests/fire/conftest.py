@@ -85,6 +85,13 @@ class WorkspaceRun:
         )
         return path
 
+    def short_source_path(self, path: pathlib.Path) -> pathlib.Path:
+        """Expose a retained input under the short path used for relative scripts."""
+        alias = self.endpoint.parent / "case-files"
+        if not alias.exists():
+            alias.symlink_to(self.directory, target_is_directory=True)
+        return alias / path.relative_to(self.directory)
+
     def read_result(self, path: pathlib.Path, *, ending: str | None = None) -> str:
         """Read an atomically written artifact or wait for an explicit final marker."""
         received: bytes | None = None

@@ -304,7 +304,10 @@ def test_completion_hook_sees_all_windows_after_bootstrap(
         for name in ("build", "inspect")
     ]
     source, _ = _plugin_config(
-        workspace, ["fire_plugin.Witness"], before_script=str(script), windows=windows
+        workspace,
+        ["fire_plugin.Witness"],
+        before_script=shlex.quote(str(script)),
+        windows=windows,
     )
     workspace.load(source)
     workspace.observe(

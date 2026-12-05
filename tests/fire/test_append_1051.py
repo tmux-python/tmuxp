@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shlex
 import typing as t
 
 import pytest
@@ -49,7 +50,7 @@ def test_borrowed_session_survives_failed_append(workspace: WorkspaceRun) -> Non
         "append.json",
         {
             "session_name": "unused",
-            "before_script": str(script),
+            "before_script": shlex.quote(str(script)),
             "windows": [{"window_name": "extra", "panes": [None]}],
         },
     )

@@ -149,8 +149,9 @@ def test_missing_bootstrap_rolls_back_new_session(workspace: WorkspaceRun) -> No
     """Leave an existing session intact when a new workspace cannot start bootstrap."""
     original = _guard(workspace)
     receipt = workspace.directory / "should-not-run"
+    missing = shlex.quote(str(workspace.directory / "absent"))
     source = workspace.write(
-        "missing-bootstrap.json", _job(receipt) | {"before_script": "./absent"}
+        "missing-bootstrap.json", _job(receipt) | {"before_script": missing}
     )
     result = _run_load(workspace, source)
     workspace.observe("failed bootstrap returncode", result.returncode, 1)
@@ -178,7 +179,9 @@ def test_failing_bootstrap_rolls_back_and_same_target_loads_again(
         "exit 7\n",
     )
     script.chmod(0o700)
-    broken = workspace.write("broken.json", _job(body) | {"before_script": str(script)})
+    broken = workspace.write(
+        "broken.json", _job(body) | {"before_script": shlex.quote(str(script))}
+    )
     failed = _run_load(workspace, broken)
     workspace.observe(
         "actual bootstrap startup receipt", started.read_text(), "entered\n"

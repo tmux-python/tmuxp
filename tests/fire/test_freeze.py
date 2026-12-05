@@ -218,7 +218,10 @@ def test_freeze_restores_distinct_directories_with_spaces(
     workspace: WorkspaceRun,
 ) -> None:
     """Exercise and retain the actual cwd failure for a shell-sensitive pane path."""
-    paths = [workspace.directory / name for name in ("code checkout", "build queue")]
+    paths = [
+        workspace.endpoint.parent.resolve() / name
+        for name in ("code checkout", "build queue")
+    ]
     _source_paths(workspace, paths)
     frozen = _freeze(workspace)
     launch = workspace.endpoint.parent.resolve() / "restore"

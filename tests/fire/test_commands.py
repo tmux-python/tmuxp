@@ -225,7 +225,7 @@ def test_bootstrap_relative_script_precedes_workspace_command(
             ],
         },
     )
-    workspace.load(source)
+    workspace.load(workspace.short_source_path(source))
     workspace.observe(
         "bootstrap artifact contents", (script.parent / "ready").read_text(), "boot\n"
     )

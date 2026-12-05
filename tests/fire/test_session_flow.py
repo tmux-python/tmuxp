@@ -272,7 +272,7 @@ def test_append_bootstrap_runs_from_new_workspace_directory(
         _config(panes=[command])
         | {"start_directory": "./", "before_script": "./bootstrap"},
     )
-    result = _load_inside(workspace, original, source)
+    result = _load_inside(workspace, original, workspace.short_source_path(source))
     workspace.observe("bootstrap append status", result.returncode, 0)
     workspace.observe(
         "new pane consumed bootstrap in checkout",
