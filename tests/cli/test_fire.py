@@ -9,7 +9,6 @@ import os
 import pathlib
 import platform
 import shlex
-import shutil
 import socket
 import subprocess
 import sys
@@ -21,10 +20,10 @@ import pytest
 from libtmux.test.retry import retry_until
 
 import tmuxp
+from tests.fixtures.fire_runtime import TIMEOUT, bind_tmux, stop_tmux
 
 WORKER = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "fire_worker.py"
 JOBS = {"A": (0, 0), "B": (12, 7)}
-TIMEOUT = 10
 
 Value = str | int | bool | dict[str, str | int]
 Outcome = t.Literal["pass", "fail", "unobservable", "error"]
@@ -153,47 +152,18 @@ def _run_workspace(
 ) -> None:
     requested = os.environ.get("LIBTMUX_TEST_TMUX", "").strip()
     facts["tmux_selector"] = requested or "PATH"
-    executable = shutil.which(requested or "tmux")
-    if executable is None:
+    try:
+        tmux, invocation, env = bind_tmux(runtime, requested)
+    except FileNotFoundError as error:
         checks["workspace.executable"].error = True
-        checks[
-            "workspace.executable"
-        ].detail = f"cannot execute {requested or 'tmux on PATH'}"
+        checks["workspace.executable"].detail = str(error)
         return
 
-    # Keep the command name for executables provided through a PATH shim.
-    tmux = pathlib.Path(executable).absolute()
     facts["tmux_executable"] = str(tmux)
     endpoint = runtime / "tmux.sock"
     control = runtime / "worker.sock"
     facts["socket_path"] = str(endpoint)
     checks["workspace.daemon_socket"].expected = str(endpoint.resolve())
-    env = os.environ.copy()
-    for name in (
-        "TMUX",
-        "TMUX_PANE",
-        "TMUX_TMPDIR",
-        "LIBTMUX_SOCKET",
-        "LIBTMUX_SOCKET_NAME",
-        "LIBTMUX_SOCKET_PATH",
-        "ENV",
-    ):
-        env.pop(name, None)
-    env.update(
-        TERM="xterm-256color",
-        SHELL="/bin/sh",
-        TMUXP_DETECT_TERMINAL_SIZE="0",
-    )
-    search_path = [str(pathlib.Path(path).absolute()) for path in os.get_exec_path()]
-    invocation = tmux
-    if requested:
-        # Both clients use the same name, including when the selected file is renamed.
-        commands = runtime / "bin"
-        commands.mkdir()
-        invocation = commands / "tmux"
-        invocation.symlink_to(tmux)
-        search_path.insert(0, str(commands))
-    env["PATH"] = os.pathsep.join(search_path)
     facts["tmux_invocation"] = str(invocation)
     facts["terminal_environment"] = {
         key: env[key]
@@ -374,22 +344,8 @@ def _run_workspace(
 def _teardown_server(
     endpoint: pathlib.Path, native: t.Callable[..., bytes], check: Check
 ) -> None:
-    def stopped() -> bool:
-        with socket.socket(socket.AF_UNIX) as probe:
-            probe.settimeout(TIMEOUT)
-            try:
-                probe.connect(str(endpoint))
-            except (ConnectionRefusedError, FileNotFoundError):
-                return True
-            return False
-
     try:
-        if not stopped():
-            native("kill-server")
-        disconnected = retry_until(stopped, seconds=TIMEOUT, raises=False)
-        if disconnected:
-            endpoint.unlink(missing_ok=True)
-        check.observed = disconnected and not endpoint.exists()
+        check.observed = stop_tmux(endpoint, lambda: native("kill-server"))
         if not check.observed:
             check.error = True
             check.detail = "owned tmux socket did not close"
