@@ -112,27 +112,35 @@
   row 0 cols 3..26: '0:api ────────┬── 1:db ' -> '2:worker ──────────────'
   row 1 cols 0..28: '200 OK /health   │pg:primary' -> 'queue:idle                  '
   row 2 cols 0..26: '日本 rps=42      │conns=12' -> 'jobs=0                    '
-  styles: ['  r0[0..35]: fg=blue', '  r1[0..6]: bold fg=green', '  r1[17..18]: fg=blue', '  r1[18..28]: fg=yellow', '  r2[0..4]: fg=cyan', '  r2[17..18]: fg=blue', '  r3[17..18]: fg=blue', '  r4[17..35]: fg=green', '  r5[17..18]: fg=green', '  r5[18..28]: bold fg=magenta', '  r6[17..18]: fg=green', '  r7[17..18]: fg=green'] -> ['  r0[0..35]: fg=green', '  r1[0..10]: bold fg=magenta']
+  row 3 cols 0..18: 'uptime=99.9%     │' -> '                  '
+  styles: r0[0..35]: fg=blue, r1[0..6]: bold fg=green, r1[17..18]: fg=blue (+9 more) -> r0[0..35]: fg=green, r1[0..10]: bold fg=magenta
   - size=35x8 cursor=(6,24,vis=True) alt=False modes=[]
   + size=35x8 cursor=(2,6,vis=True) alt=False modes=[]
     ┌───────────────────────────────────┐
   - │── 0:api ────────┬── 1:db ─────────│
-  - │200 OK /health   │pg:primary       │
-  - │日本 rps=42      │conns=12         │
-  - │uptime=99.9%     │                 │
-  - │                 ├── 2:worker ─────│
-  - │                 │queue:idle       │
-  - │                 │jobs=0           │
-  - │                 │                 │
   + │── 2:worker ───────────────────────│
-    │^^ ^^^^^^^^ ^^^^^^^^^^^^^^^^^^^^^^^│
+    │   ^ ^^^^^^^     ^  ^^^^^^         │
+  - │200 OK /health   │pg:primary       │
   + │queue:idle                         │
+    │^^^^^^^^^ ^^^^   ^^^^^^^^^^^       │
+  - │日本 rps=42      │conns=12         │
   + │jobs=0                             │
+    │^^^^^^^^^^^      ^^^^^^^^^         │
+  - │uptime=99.9%     │                 │
   + │                                   │
+    │^^^^^^^^^^^^     ^                 │
+  - │                 ├── 2:worker ─────│
   + │                                   │
+    │                 ^^^ ^^^^^^^^ ^^^^^│
+  - │                 │queue:idle       │
   + │                                   │
+    │                 ^^^^^^^^^^^       │
+  - │                 │jobs=0           │
   + │                                   │
+    │                 ^^^^^^^           │
+  - │                 │                 │
   + │                                   │
+    │                 ^                 │
     └───────────────────────────────────┘
     styles:
   -   r0[0..35]: fg=blue
