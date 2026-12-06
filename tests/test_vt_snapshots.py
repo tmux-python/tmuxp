@@ -490,7 +490,7 @@ def test_cli_load_multipane_workspace_window_vt_snapshots(
     env = _pty_cli_env(fake_home)
 
     async def _load_detached() -> None:
-        async with vt_pty(argv, rows=7, cols=35, env=env, tty_mode="cooked") as pty:
+        async with vt_pty(argv, rows=8, cols=35, env=env, tty_mode="cooked") as pty:
             await pty.wait_for(lambda _: pty.eof, timeout=10.0)
             rc = await pty.process.wait()
             assert rc == 0
@@ -555,6 +555,7 @@ def test_cli_load_multipane_workspace_window_vt_snapshots(
         │                 ├── 2:worker ─────│
         │                 │queue:idle       │
         │                 │jobs=0           │
+        │                 │                 │
         └───────────────────────────────────┘
         """,
         cursor=(6, 24),
