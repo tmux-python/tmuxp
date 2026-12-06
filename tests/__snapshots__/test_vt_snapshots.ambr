@@ -185,17 +185,19 @@
   row 0 cols 0..62: 'hook: checking dependencies                                   ' -> '✓ Loaded workspace: demo (~/.tmuxp/demo.yaml) [2 win, 3 panes]'
   row 1 cols 0..27: 'hook: migrations up to date' -> '                           '
   row 2 cols 0..51: '⠋ Loading workspace: demo █████░░░░░ 2/2 win worker' -> '                                                   '
-  styles: ['  r2[0..1]: fg=cyan', '  r2[21..25]: bold fg=magenta', '  r2[26..31]: fg=green', '  r2[31..36]: fg=blue'] -> ['  r0[0..1]: fg=green', '  r0[20..24]: bold fg=magenta', '  r0[26..44]: fg=cyan', '  r0[46..62]: fg=blue']
+  styles: r2[0..1]: fg=cyan, r2[21..25]: bold fg=magenta, r2[26..31]: fg=green (+1 more) -> r0[0..1]: fg=green, r0[20..24]: bold fg=magenta, r0[26..44]: fg=cyan (+1 more)
   - size=64x6 cursor=(2,51,vis=False) alt=False modes=[LNM]
   + size=64x6 cursor=(1,0,vis=True) alt=False modes=[LNM]
     ┌────────────────────────────────────────────────────────────────┐
   - │hook: checking dependencies                                     │
-  - │hook: migrations up to date                                     │
-  - │⠋ Loading workspace: demo █████░░░░░ 2/2 win worker             │
   + │✓ Loaded workspace: demo (~/.tmuxp/demo.yaml) [2 win, 3 panes]  │
-    │^     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ^ ^^^^^^  │
+    │^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^^ ^^ ^^^^ ^ ^^^^^^  │
+  - │hook: migrations up to date                                     │
   + │                                                                │
+    │^^^^^ ^^^^^^^^^^ ^^ ^^ ^^^^                                     │
+  - │⠋ Loading workspace: demo █████░░░░░ 2/2 win worker             │
   + │                                                                │
+    │^ ^^^^^^^ ^^^^^^^^^^ ^^^^ ^^^^^^^^^^ ^^^ ^^^ ^^^^^^             │
     │                                                                │
     │                                                                │
     ...

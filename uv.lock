@@ -813,11 +813,11 @@ wheels = [
 
 [[package]]
 name = "libvt"
-version = "0.0.1a4"
+version = "0.0.1a7"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/2f/e3/2aef4116c9773807fa09e5bc716a18a2d449e3ae5c4c5767b1b524021330/libvt-0.0.1a4.tar.gz", hash = "sha256:35c879576ca71e65d55d246e62e212fe910fc4918ed0ba1783c713617fccabde", size = 355784, upload-time = "2026-11-29T22:17:39.524Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/76/fa/6c35edbc70b8d5e3712960c8ddaf0bc18c5e1e09fa1c8a8abb7d895455e3/libvt-0.0.1a7.tar.gz", hash = "sha256:1d030c6552f8d8a5ea0d1c0d33c37e11126361444afbd3de34e0930cd24a9194", size = 1437412, upload-time = "2026-12-06T02:19:33.82Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0f/3e/94566d78ca6923f4d8a8de31b64bfff9c9bc716c51e6a1ebd1f496d883bb/libvt-0.0.1a4-py3-none-any.whl", hash = "sha256:ede0a8484b3d617d8dd75f22ab3e0f479d1086ae5beebd63c68c77223f42ce90", size = 217260, upload-time = "2026-11-29T22:17:38.109Z" },
+    { url = "https://files.pythonhosted.org/packages/96/d7/34ade8d9403f6b13fcd7b04a9b97f0720e54ffe3bb23c9eaf32c4b2657ca/libvt-0.0.1a7-py3-none-any.whl", hash = "sha256:875e8181819a5c6e01e122941552304e986293255f58f8d5eabce573e11689e0", size = 314827, upload-time = "2026-12-06T02:19:32.179Z" },
 ]
 
 [package.optional-dependencies]
@@ -1842,7 +1842,7 @@ dev = [
     { name = "gp-libs", specifier = ">=0.0.19" },
     { name = "gp-sphinx", specifier = "==0.1.0a39" },
     { name = "ipython" },
-    { name = "libvt", extras = ["pytest", "syrupy"], marker = "python_full_version >= '3.12'", specifier = ">=0.0.1a4,<0.1" },
+    { name = "libvt", extras = ["pytest", "syrupy"], marker = "python_full_version >= '3.12'", specifier = ">=0.0.1a7,<0.1" },
     { name = "ptpython" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -1881,7 +1881,7 @@ lint = [
 ]
 testing = [
     { name = "gp-libs", specifier = ">=0.0.19" },
-    { name = "libvt", extras = ["pytest", "syrupy"], marker = "python_full_version >= '3.12'", specifier = ">=0.0.1a4,<0.1" },
+    { name = "libvt", extras = ["pytest", "syrupy"], marker = "python_full_version >= '3.12'", specifier = ">=0.0.1a7,<0.1" },
     { name = "pytest" },
     { name = "pytest-mock" },
     { name = "pytest-rerunfailures" },
