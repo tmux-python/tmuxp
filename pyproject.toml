@@ -24,29 +24,18 @@ classifiers = [
   "Topic :: System :: Shells",
 ]
 keywords = ["tmux", "session manager", "terminal", "ncurses"]
-homepage = "http://github.com/tmux-python/tmuxp/"
 readme = "README.md"
-packages = [
-  { include = "*", from = "src" },
-]
-include = [
-  { path = "CHANGES", format = "sdist" },
-  { path = ".tmuxp.yaml", format = "sdist" },
-  { path = "tests", format = "sdist" },
-  { path = "examples", format = "sdist" },
-  { path = "docs", format = "sdist" },
-  { path = "conftest.py", format = "sdist" },
-]
 dependencies = [
   "libtmux~=0.70.0",
   "PyYAML>=6.0"
 ]
 
 [project.urls]
-"Bug Tracker" = "https://github.com/tmux-python/tmuxp/issues"
+Homepage = "https://tmuxp.git-pull.com"
 Documentation = "https://tmuxp.git-pull.com"
 Repository = "https://github.com/tmux-python/tmuxp"
-Changes = "https://github.com/tmux-python/tmuxp/blob/master/CHANGES"
+Changelog = "https://tmuxp.git-pull.com/history.html"
+Issues = "https://github.com/tmux-python/tmuxp/issues"
 
 [project.scripts]
 tmuxp = 'tmuxp:cli.cli'
