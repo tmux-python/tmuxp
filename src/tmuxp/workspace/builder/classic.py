@@ -27,6 +27,8 @@ from tmuxp.workspace.options import (
 if t.TYPE_CHECKING:
     from collections.abc import Iterator
 
+    from tmuxp.types import WorkspaceConfig
+
     class _SessionOptions(t.TypedDict, total=False):
         start_directory: str
         x: int
@@ -334,7 +336,7 @@ class ClassicWorkspaceBuilder:
 
     def __init__(
         self,
-        session_config: dict[str, t.Any],
+        session_config: WorkspaceConfig | dict[str, t.Any],
         server: Server,
         plugins: list[t.Any] | None = None,
         on_progress: t.Callable[[str], None] | None = None,
@@ -387,7 +389,9 @@ class ClassicWorkspaceBuilder:
         assert isinstance(server, Server)
         self.server = server
 
-        self.session_config = session_config
+        self.session_config: dict[str, t.Any] = t.cast(
+            "dict[str, t.Any]", session_config
+        )
         self.plugins = plugins
         self.on_progress = on_progress
         self.on_before_script = on_before_script

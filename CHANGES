@@ -50,6 +50,41 @@ raised `KeyError(0)` in the IPython parser. CI now checks the CLI, documentation
 extensions, tests and build helpers with ty.
 ([#1120](https://github.com/tmux-python/tmuxp/pull/1120))
 
+### What's new
+
+#### Workspace `TypedDict` schemas in {mod}`tmuxp.types` (#981)
+
+{mod}`tmuxp.types` now exports {class}`~tmuxp.types.WorkspaceConfig`,
+{class}`~tmuxp.types.WindowConfig`, {class}`~tmuxp.types.PaneConfig`,
+{class}`~tmuxp.types.ShellCommandConfig`,
+{class}`~tmuxp.types.WorkspaceBuilderOptionsConfig`, and
+{class}`~tmuxp.types.PluginConfigSchema`, along with the
+{data}`~tmuxp.types.OptionValue`, {data}`~tmuxp.types.PaneReadinessValue`,
+{data}`~tmuxp.types.ShellCommandValue`, and {data}`~tmuxp.types.PaneValue`
+type aliases. Python callers constructing workspaces or custom builders get
+static type checking and editor completion across session, window, pane, and
+builder keys:
+
+```python
+from tmuxp.types import WorkspaceConfig
+
+workspace: WorkspaceConfig = {
+    "session_name": "dev",
+    "workspace_builder_options": {"pane_readiness": "auto"},
+    "windows": [{"window_name": "editor", "panes": ["vim"]}],
+}
+```
+
+{class}`~tmuxp.workspace.builder.classic.ClassicWorkspaceBuilder`,
+{class}`~tmuxp.workspace.builder.protocol.WorkspaceBuilderProtocol`,
+{func}`~tmuxp.workspace.loader.expand`, {func}`~tmuxp.workspace.loader.trickle`,
+{func}`~tmuxp.workspace.freezer.inline`, {func}`~tmuxp.cli.load.load_plugins`,
+and {meth}`~tmuxp.workspace.options.WorkspaceBuilderOptions.from_config` now
+accept a `WorkspaceConfig` directly, and
+{func}`~tmuxp.workspace.importers.import_tmuxinator` and
+{func}`~tmuxp.workspace.importers.import_teamocil` return
+`WorkspaceConfig`. See {ref}`api-types` for the full schema reference.
+
 ## tmuxp 1.84.0 (2026-11-28)
 
 tmuxp 1.84.0 updates libtmux to 0.70.0. `tmuxp shell` no longer writes

@@ -1,3 +1,5 @@
+(api-types)=
+
 # Typings - `tmuxp.types`
 
 ```{eval-rst}

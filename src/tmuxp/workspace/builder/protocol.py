@@ -23,6 +23,8 @@ if t.TYPE_CHECKING:
     from libtmux.server import Server
     from libtmux.session import Session
 
+    from tmuxp.types import WorkspaceConfig
+
 
 @t.runtime_checkable
 class WorkspaceBuilderProtocol(t.Protocol):
@@ -79,7 +81,7 @@ class WorkspaceBuilderProtocol(t.Protocol):
 
     def __init__(
         self,
-        session_config: dict[str, t.Any],
+        session_config: WorkspaceConfig | dict[str, t.Any],
         server: Server,
         plugins: list[t.Any] | None = None,
         on_progress: t.Callable[[str], None] | None = None,

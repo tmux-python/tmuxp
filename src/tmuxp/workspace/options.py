@@ -23,6 +23,9 @@ import typing as t
 
 from tmuxp import exc
 
+if t.TYPE_CHECKING:
+    from tmuxp.types import WorkspaceConfig
+
 _AUTO_ALIASES = frozenset({"auto"})
 _ALWAYS_ALIASES = frozenset({"always", "true", "on", "yes", "1"})
 _NEVER_ALIASES = frozenset({"never", "false", "off", "no", "0"})
@@ -121,7 +124,10 @@ class WorkspaceBuilderOptions:
     """pane-prompt wait policy; defaults to :attr:`PaneReadiness.AUTO`"""
 
     @classmethod
-    def from_config(cls, session_config: dict[str, t.Any]) -> WorkspaceBuilderOptions:
+    def from_config(
+        cls,
+        session_config: WorkspaceConfig | dict[str, t.Any],
+    ) -> WorkspaceBuilderOptions:
         """Build options from a full workspace ``session_config`` dict.
 
         Reads the optional ``workspace_builder_options`` catalog; an absent or
