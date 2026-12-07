@@ -26,7 +26,9 @@ classifiers = [
 keywords = ["tmux", "session manager", "terminal", "ncurses"]
 readme = "README.md"
 dependencies = [
-  "libtmux~=0.70.0",
+  # Development pin (this branch): upstream libtmux's temporary engine-ops git
+  # branch currently reports version 0.67.0 while master uses ~=0.70.0.
+  "libtmux>=0.67.0,<0.71.0",
   "PyYAML>=6.0"
 ]
 
@@ -42,6 +44,7 @@ tmuxp = 'tmuxp:cli.cli'
 
 [project.entry-points."tmuxp.workspace_builders"]
 classic = "tmuxp.workspace.builder.classic:ClassicWorkspaceBuilder"
+engine-ops = "tmuxp.workspace.builder.engine_ops:EngineOpsWorkspaceBuilder"
 
 [dependency-groups]
 dev = [
@@ -118,6 +121,13 @@ exclude = [
   "src/tmuxp/AGENTS.md",
   "src/tmuxp/CLAUDE.md",
 ]
+
+# Development pin only (this branch): the engine-ops workspace API
+# (analyze/Workspace.abuild/WorkspaceSet, AsyncSubprocessEngine.for_server)
+# is unreleased. Points libtmux at the engine-ops branch so the
+# EngineOpsWorkspaceBuilder is importable. Not for release.
+[tool.uv.sources]
+libtmux = { git = "https://github.com/tmux-python/libtmux.git", branch = "engine-ops" }
 
 [tool.uv.exclude-newer-package]
 ty = false
