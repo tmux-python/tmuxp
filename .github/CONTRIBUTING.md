@@ -292,34 +292,26 @@ $ uv run py.test tests/workspace/test_builder.py
 Terminal 1 flickers as sessions build before your eyes — the building tmuxp
 normally hides from users.
 
-### Native tmux in CI
+### Native tmux in CI and local version testing
 
-The test workflow builds the versions in its existing matrix. Stable
-versions use the official release archives and SHA256 pins in
-`.github/tmux-releases.toml`, including tmux 3.8; `master` resolves once
-to a commit and fetches that exact commit. The build follows tmux's
-[release and source-checkout instructions](https://github.com/tmux/tmux/blob/3.8/README#L23-L37).
-Only the installed prefix is cached. Each build uses a fresh source tree
-and up to four available processors.
+The test workflow installs each matrix `tmux` version with
+[libtmux/setup-tmux](https://github.com/libtmux/setup-tmux) (`v0.1.0`),
+using verified prebuilt binaries where published (`3.6a`–`3.8`,
+excluding `3.7`) and cached static-`libevent` source builds for older
+releases and `master`. Restored caches are validated before tests run.
 
-Cache keys include the actual runner image and image version, architecture,
-compiler and dependency versions, source identity, and build script.
-Dependencies are installed before validation on hits and misses. Every
-restored executable must match its recorded hash and version, start a
-private daemon, and report the same connected version. A failed check
-discards that job's prefix and rebuilds it.
-
-The workflow saves a validated installation before library tests run.
-GitHub caches are immutable: repairing an invalid exact hit fixes the
-current job, but cannot overwrite that entry. A build-script change
-invalidates its key for later jobs. Never add a broad restore-key fallback
-for native binaries.
-
-The CI scripts use the standard-library TOML reader, which Python 3.11
-added. Run the cache regressions against an installed tmux:
+For local testing against the same `tmux` version matrix alongside this
+repository's `.tool-versions`, install
+[libtmux/mise-tmux](https://github.com/libtmux/mise-tmux) (`v0.1.0`):
 
 ```console
-$ uv run pytest .github/scripts/test_tmux_build.py --reruns=0
+$ mise plugins install tmux https://github.com/libtmux/mise-tmux
+```
+
+Run the suite against a specific release:
+
+```console
+$ mise exec tmux@3.8 -- uv run py.test
 ```
 
 ## Documentation
