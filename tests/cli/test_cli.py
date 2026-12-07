@@ -8,7 +8,6 @@ import pathlib
 import typing as t
 
 import libtmux
-import libtmux.common
 import libtmux.exc
 import pytest
 
@@ -40,14 +39,15 @@ def test_cli_reports_tmux_older_than_libtmux_supports(
     """cli() prints libtmux's version message instead of a traceback."""
     message = "libtmux only supports tmux 3.3a and greater."
 
-    def has_minimum_version() -> bool:
+    def require_tmux(_server: Server) -> None:
         raise libtmux.exc.VersionTooLow(message)
 
-    monkeypatch.setattr(cli, "has_minimum_version", has_minimum_version)
+    monkeypatch.setattr("tmuxp.util._require_tmux", require_tmux)
 
-    with pytest.raises(SystemExit):
-        cli.cli(["ls"])
+    with pytest.raises(SystemExit) as exc_info:
+        cli.cli(["freeze", "session"])
 
+    assert exc_info.value.code == 1
     assert message in capsys.readouterr().out
 
 
@@ -61,14 +61,14 @@ def test_cli_reports_malformed_tmux_binary_without_traceback(
     broken_tmux.write_bytes(b"\x7fELF")
     broken_tmux.chmod(0o755)
     monkeypatch.setenv("PATH", str(tmp_path))
-    libtmux.common.get_version.cache_clear()
-    try:
-        with pytest.raises(SystemExit):
-            cli.cli(["ls"])
-    finally:
-        libtmux.common.get_version.cache_clear()
 
-    assert "tmux not found." in capsys.readouterr().out
+    with pytest.raises(SystemExit) as exc_info:
+        cli.cli(["freeze", "session"])
+
+    assert exc_info.value.code == 1
+    output = capsys.readouterr()
+    assert "tmux executable not found" in output.out
+    assert "Traceback" not in output.err
 
 
 class HelpTestFixture(t.NamedTuple):
