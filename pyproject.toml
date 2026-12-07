@@ -164,6 +164,9 @@ sphinx-gp-theme = false
 sphinx-ux-autodoc-layout = false
 sphinx-ux-badges = false
 
+[tool.uv.sources]
+libtmux = { git = "https://github.com/tmux-python/libtmux.git", rev = "8e6e8b10b356fc02774f6148df86235b8bdc5893" }
+
 [tool.coverage.run]
 branch = true
 source = [
