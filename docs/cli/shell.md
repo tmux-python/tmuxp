@@ -82,6 +82,29 @@ $ tmuxp shell -c 'print(pane.id); print(pane.window.name)'
 my_window
 ```
 
+(cli-shell-prompts)=
+
+## Creating missing targets
+
+When standard input and standard output are terminals and the target server is
+stopped or the named session or window does not exist, `tmuxp shell` prompts
+before starting the server or creating the missing target. Decline the prompt
+to exit without changing tmux state.
+
+Pass `-y` (`--yes`) to create missing targets without prompting, including when
+standard input or standard output is not a terminal:
+
+```console
+$ tmuxp shell \
+    -L scratch \
+    -y \
+    -c 'print(session.name, window.name)' \
+    mysession mywindow
+mysession mywindow
+```
+
+Without `-y`, non-interactive invocations raise instead of prompting.
+
 ## Debugger integration
 
 `tmuxp shell` supports [PEP 553][pep 553]'s `PYTHONBREAKPOINT` and compatible
