@@ -50,6 +50,14 @@ raised `KeyError(0)` in the IPython parser. CI now checks the CLI, documentation
 extensions, tests and build helpers with ty.
 ([#1120](https://github.com/tmux-python/tmuxp/pull/1120))
 
+### Documentation
+
+#### Diagrams redrawn with the ELK layout (#1131)
+
+Diagrams in the documentation use Mermaid's ELK layout, which routes edges
+in straight segments, and a flat `neo` look outlined in the theme's table
+hairline, with no gradient or shadow.
+
 ## tmuxp 1.84.0 (2026-11-28)
 
 tmuxp 1.84.0 updates libtmux to 0.70.0. `tmuxp shell` no longer writes

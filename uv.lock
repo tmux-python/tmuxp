@@ -1542,13 +1542,9 @@ wheels = [
 [[package]]
 name = "sphinx-gp-mermaid"
 version = "0.1.0a39"
-source = { registry = "https://pypi.org/simple" }
+source = { git = "https://github.com/git-pull/gp-sphinx?subdirectory=packages%2Fsphinx-gp-mermaid&branch=mermaid-cli-12#f0961ca989b620c9fb4fbda1e1123c6d7678453c" }
 dependencies = [
     { name = "sphinx" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/1d/e5/53624bab0d3beae9404a8042fc71b8260dc6c4ff1734fadb5db8824de3ed/sphinx_gp_mermaid-0.1.0a39.tar.gz", hash = "sha256:767faa1594f774e41bd1b96b3992c9bda448f1a93d8b6d5f4e309a01870a7791", size = 71320, upload-time = "2026-09-06T17:26:08.824Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/f7/36/7d15d568a9e241235b4df7f47857e18ae5e1d76c4476cd0190eb97e0b4fd/sphinx_gp_mermaid-0.1.0a39-py3-none-any.whl", hash = "sha256:fb795910e81f02c5f4a67df7b9e508fac1b0581cc33c0e13eb02e2ba6029cb74", size = 12814, upload-time = "2026-09-06T17:25:49.877Z" },
 ]
 
 [[package]]
@@ -1815,7 +1811,7 @@ dev = [
     { name = "sphinx-autodoc-api-style", specifier = "==0.1.0a39" },
     { name = "sphinx-autodoc-argparse", specifier = "==0.1.0a39" },
     { name = "sphinx-gp-highlighting", specifier = "==0.1.0a39" },
-    { name = "sphinx-gp-mermaid", specifier = "==0.1.0a39" },
+    { name = "sphinx-gp-mermaid", git = "https://github.com/git-pull/gp-sphinx?subdirectory=packages%2Fsphinx-gp-mermaid&branch=mermaid-cli-12" },
     { name = "ty", specifier = "==1.4.0" },
     { name = "types-docutils" },
     { name = "types-pygments" },
@@ -1829,7 +1825,7 @@ docs = [
     { name = "sphinx-autodoc-api-style", specifier = "==0.1.0a39" },
     { name = "sphinx-autodoc-argparse", specifier = "==0.1.0a39" },
     { name = "sphinx-gp-highlighting", specifier = "==0.1.0a39" },
-    { name = "sphinx-gp-mermaid", specifier = "==0.1.0a39" },
+    { name = "sphinx-gp-mermaid", git = "https://github.com/git-pull/gp-sphinx?subdirectory=packages%2Fsphinx-gp-mermaid&branch=mermaid-cli-12" },
 ]
 lint = [
     { name = "ruff", specifier = ">=0.17.1" },

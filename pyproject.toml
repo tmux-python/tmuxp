@@ -119,6 +119,13 @@ exclude = [
   "src/tmuxp/CLAUDE.md",
 ]
 
+# Temporary: build the docs against git-pull/gp-sphinx#90, which moves
+# sphinx-gp-mermaid to mermaid-cli 12 (git-pull/gp-sphinx#89). Delete this
+# table once a sphinx-gp-mermaid release carries that change and the
+# `sphinx-gp-mermaid==` pins above point at it.
+[tool.uv.sources]
+sphinx-gp-mermaid = { git = "https://github.com/git-pull/gp-sphinx", subdirectory = "packages/sphinx-gp-mermaid", branch = "mermaid-cli-12" }
+
 [tool.uv.exclude-newer-package]
 ty = false
 # git-pull packages release in lockstep with their workspaces, so a
