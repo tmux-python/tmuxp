@@ -1,8 +1,8 @@
 /*
  * Behaviour for the libtmux.org top bar (site-header.html).
  *
- * Six jobs: the port, package, documentation, version and language pickers (search, arrow keys, Escape,
- * placement over the page), the Auto / Light / Dark control mapped onto
+ * Six jobs: the port, package, documentation, version and language pickers and the Menu (search, arrow
+ * keys, Escape, placement over the page as a popover, a bottom sheet or a side sheet), the Auto / Light / Dark control mapped onto
  * Furo's `body[data-theme]` and `localStorage.theme`, and publishing the
  * bars' heights so the sticky sidebars start beneath them, the same
  * external-link hint libtmux.org draws on links that leave it, the status
@@ -14,7 +14,6 @@
 
   var root = document.querySelector(".site-header");
   if (!root) return;
-  root.setAttribute("data-js", "");
 
   // External links ---------------------------------------------------------
   // The links to libtmux.org itself are internal on the main site, so they
@@ -123,6 +122,115 @@
   });
   sync();
 
+  // Panels ---------------------------------------------------------------
+  // A picker's panel and the Menu open by display: a bottom sheet on a phone in
+  // portrait, a side sheet on a short landscape screen, a popover elsewhere.
+  var PANEL_QUERIES = {
+    sheet: "(max-width: 29.999rem), (max-width: 47.999rem) and (orientation: portrait)",
+    side: "(max-height: 29.999rem) and (orientation: landscape)",
+  };
+
+  function panelMode() {
+    var matches = function (query) {
+      return typeof window.matchMedia === "function" && window.matchMedia(query).matches;
+    };
+    return matches(PANEL_QUERIES.side) ? "side" : matches(PANEL_QUERIES.sheet) ? "sheet" : "popover";
+  }
+
+  // A sheet locks the page's scroll while it is open; a popover does not.
+  function syncSheetLock() {
+    var sheet = Array.prototype.slice
+      .call(document.querySelectorAll("[data-doc-picker][open], [data-header-menu][open]"))
+      .some(function (owner) {
+        return owner.dataset.panelMode && owner.dataset.panelMode !== "popover";
+      });
+    document.documentElement.toggleAttribute("data-sheet-open", sheet);
+  }
+
+  var CLOSE_ICON =
+    '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" stroke-linecap="round"></path></svg>';
+
+  // The title row and Close button a side sheet pins at its top. CSS shows
+  // them in a side sheet only, so the popover and the bottom sheet keep their
+  // anatomy. Close shuts `owner` and returns focus to `trigger`.
+  function addPanelHead(owner, trigger, panel, title, noun) {
+    var head = panel.querySelector(":scope > .doc-picker-title");
+    if (!head) {
+      head = document.createElement("p");
+      head.className = "doc-picker-title";
+      head.dataset.panelHeadAdded = "";
+      head.textContent = title;
+      panel.insertBefore(head, panel.firstChild);
+    }
+    var old = head.querySelector("[data-panel-close]");
+    if (old) old.remove();
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "doc-panel-close";
+    close.dataset.panelClose = "";
+    close.setAttribute("aria-label", "Close " + noun);
+    close.innerHTML = CLOSE_ICON;
+    close.addEventListener("click", function () {
+      owner.open = false;
+      trigger.focus({ preventScroll: true });
+    });
+    head.appendChild(close);
+  }
+
+  // A popover is fixed under its trigger, above it when there is no room
+  // below, and clamped to the viewport; a sheet is placed by CSS from
+  // `data-panel-mode` and `data-panel-side` on `owner`. Closes `owner` when its
+  // trigger is gone or scrolled out of view.
+  function placePanel(owner, trigger, panel, topLayer) {
+    var rect = trigger.getBoundingClientRect();
+    if (
+      !trigger.getClientRects().length ||
+      trigger.closest("[inert]") ||
+      rect.bottom <= 8 ||
+      rect.top >= window.innerHeight - 8
+    ) {
+      owner.open = false;
+      if (topLayer && panel.matches(":popover-open")) panel.hidePopover();
+      return;
+    }
+    var mode = panelMode();
+    owner.dataset.panelMode = mode;
+    syncSheetLock();
+    var viewportWidth = document.documentElement.clientWidth;
+    if (mode !== "popover") {
+      owner.dataset.panelSide = rect.left + rect.width / 2 > viewportWidth / 2 ? "end" : "start";
+      ["left", "top", "bottom", "maxHeight", "maxWidth"].forEach(function (property) {
+        panel.style[property] = "";
+      });
+      return;
+    }
+    panel.style.maxWidth = Math.max(0, viewportWidth - 16) + "px";
+    var width = panel.getBoundingClientRect().width;
+    panel.style.left = Math.max(8, Math.min(rect.left, viewportWidth - width - 8)) + "px";
+    var below = window.innerHeight - rect.bottom - 14;
+    var above = rect.top - 14;
+    var upward = below < 220 && above > below;
+    panel.style.maxHeight =
+      Math.max(0, Math.min(window.innerHeight - 16, upward ? above : below)) + "px";
+    panel.style.top = upward ? "auto" : Math.max(8, rect.bottom + 6) + "px";
+    panel.style.bottom = upward ? window.innerHeight - rect.top + 6 + "px" : "auto";
+  }
+
+  // A tap on a sheet's backdrop lands on the panel itself, outside its box.
+  function onBackdrop(event, owner, panel, close) {
+    if (event.target !== panel || owner.dataset.panelMode === "popover") return false;
+    var box = panel.getBoundingClientRect();
+    if (
+      event.clientX < box.left ||
+      event.clientX > box.right ||
+      event.clientY < box.top ||
+      event.clientY > box.bottom
+    ) {
+      close();
+    }
+    return true;
+  }
+
   // Pickers ---------------------------------------------------------------
   document.querySelectorAll("[data-doc-picker]").forEach(function (picker) {
     var panel = picker.querySelector("[data-picker-panel]");
@@ -151,28 +259,15 @@
     if (searchLabel) searchLabel.hidden = false;
 
     function position() {
-      var rect = summary.getBoundingClientRect();
-      if (
-        !summary.getClientRects().length ||
-        rect.bottom <= 8 ||
-        rect.top >= window.innerHeight - 8
-      ) {
-        picker.open = false;
-        if (topLayer && panel.matches(":popover-open")) panel.hidePopover();
-        return;
-      }
-      var viewportWidth = document.documentElement.clientWidth;
-      panel.style.maxWidth = Math.max(0, viewportWidth - 16) + "px";
-      var width = panel.getBoundingClientRect().width;
-      panel.style.left = Math.max(8, Math.min(rect.left, viewportWidth - width - 8)) + "px";
-      var below = window.innerHeight - rect.bottom - 14;
-      var above = rect.top - 14;
-      var upward = below < 220 && above > below;
-      panel.style.maxHeight =
-        Math.max(0, Math.min(window.innerHeight - 16, upward ? above : below)) + "px";
-      panel.style.top = upward ? "auto" : Math.max(8, rect.bottom + 6) + "px";
-      panel.style.bottom = upward ? window.innerHeight - rect.top + 6 + "px" : "auto";
+      placePanel(picker, summary, panel, topLayer);
     }
+    addPanelHead(
+      picker,
+      summary,
+      panel,
+      summary.getAttribute("aria-label") || (summary.textContent || "").trim() || "Options",
+      "picker",
+    );
 
     function filter() {
       var tokens = ((search && search.value) || "")
@@ -217,6 +312,7 @@
     picker.addEventListener("toggle", function () {
       if (!picker.open) {
         if (topLayer && panel.matches(":popover-open")) panel.hidePopover();
+        syncSheetLock();
         if (search && search.value) {
           search.value = "";
           filter();
@@ -237,6 +333,7 @@
       }
       if (topLayer) panel.showPopover();
       position();
+      // A reopened menu must not leave its focused search above the viewport.
       panel.scrollTop = 0;
       if (picker.open) {
         var first = search || panel.querySelector("a[aria-current]") || visibleLinks()[0];
@@ -282,9 +379,9 @@
     });
 
     document.addEventListener("click", function (event) {
-      if (picker.open && event.target instanceof Node && !picker.contains(event.target)) {
-        picker.open = false;
-      }
+      if (!picker.open) return;
+      if (event.target instanceof Node && !picker.contains(event.target)) picker.open = false;
+      else onBackdrop(event, picker, panel, function () { picker.open = false; });
     });
     document.addEventListener("focusin", function (event) {
       if (picker.open && event.target instanceof Node && !picker.contains(event.target)) {
@@ -303,6 +400,74 @@
       },
       true,
     );
+  });
+
+  // The Menu is a disclosure that opens by display like a picker's panel.
+  // Escape and a side sheet's Close button close it and return focus to its
+  // button; choosing a link closes it, so a link that opens a new tab never
+  // leaves a sheet locking the page.
+  document.querySelectorAll("details[data-header-menu]").forEach(function (menu) {
+    var summary = menu.querySelector(":scope > summary");
+    var panel = menu.querySelector(":scope > .site-header__panel");
+    if (!summary || !panel) return;
+    var topLayer = typeof panel.showPopover === "function";
+    if (topLayer) panel.setAttribute("popover", "manual");
+    menu.dataset.enhanced = "";
+    function position() {
+      placePanel(menu, summary, panel, topLayer);
+    }
+    function close() {
+      menu.open = false;
+    }
+    addPanelHead(menu, summary, panel, "Menu", "menu");
+    // The Close button is the sheet's way out, not where a reader starts.
+    function firstControl() {
+      return Array.prototype.slice
+        .call(panel.querySelectorAll("a[href], button:not([data-panel-close]), summary, input"))
+        .filter(function (control) {
+          return control.getClientRects().length;
+        })[0];
+    }
+    menu.addEventListener("toggle", function () {
+      if (!menu.open) {
+        menu.querySelectorAll("[data-doc-picker][open]").forEach(function (picker) {
+          picker.open = false;
+        });
+        if (topLayer && panel.matches(":popover-open")) panel.hidePopover();
+        syncSheetLock();
+        return;
+      }
+      // One panel at a time: a picker elsewhere closes, one in the Menu's own panel belongs to it.
+      document.querySelectorAll("[data-doc-picker][open]").forEach(function (other) {
+        if (!menu.contains(other)) other.open = false;
+      });
+      if (topLayer && !panel.matches(":popover-open")) panel.showPopover();
+      position();
+      panel.scrollTop = 0;
+      var first = menu.open && firstControl();
+      if (first) first.focus({ preventScroll: true });
+    });
+    menu.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" || !menu.open) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+      summary.focus({ preventScroll: true });
+    });
+    panel.addEventListener("click", function (event) {
+      if (event.target instanceof Element && event.target.closest("a[href]")) close();
+    });
+    document.addEventListener("click", function (event) {
+      if (!menu.open) return;
+      if (event.target instanceof Node && !menu.contains(event.target)) close();
+      else onBackdrop(event, menu, panel, close);
+    });
+    document.addEventListener("focusin", function (event) {
+      if (menu.open && event.target instanceof Node && !menu.contains(event.target)) close();
+    });
+    window.addEventListener("resize", function () {
+      if (menu.open) position();
+    });
   });
 
   // Status badges -----------------------------------------------------------
@@ -439,8 +604,9 @@
     var back = context.querySelector("[data-context-settings-back]");
     var settings = context.querySelector("[data-context-settings]");
     if (toggle && back && settings) {
-      var compact = window.matchMedia("(max-width: 24rem)");
-      context.dataset.settingsEnhanced = "";
+      var compact = window.matchMedia("(max-width: 29.999rem)");
+      // Under 22rem the navigation buttons also fold into the settings view.
+      var narrow = window.matchMedia("(max-width: 21.875rem)");
       toggle.hidden = back.hidden = false;
       var closePickers = function () {
         settings.querySelectorAll("[data-doc-picker][open]").forEach(function (p) { p.open = false; });
@@ -467,13 +633,13 @@
         closeSettings();
         toggle.focus({ preventScroll: true });
       });
-      compact.addEventListener("change", function () {
+      var resized = function () {
         var focused = document.activeElement;
         var navigationOpen = context.querySelector(
           '.documentation-context-navigation > :is(button, [role="button"])[aria-expanded="true"]',
         );
         closeSettings();
-        if (compact.matches && navigationOpen) {
+        if (narrow.matches && navigationOpen) {
           context.dataset.settingsOpen = "";
           toggle.setAttribute("aria-expanded", "true");
         }
@@ -481,7 +647,9 @@
           var next = compact.matches ? toggle : settings.querySelector("summary");
           if (next) next.focus({ preventScroll: true });
         }
-      });
+      };
+      compact.addEventListener("change", resized);
+      narrow.addEventListener("change", resized);
     }
 
     // The two buttons open Furo's drawers.
