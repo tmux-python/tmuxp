@@ -245,8 +245,11 @@ def _reattach(builder: WorkspaceBuilderProtocol, colors: Colors | None = None) -
             )
 
     if "TMUX" in os.environ:
-        builder.session.switch_client()
-
+        tmux_env = os.environ.pop("TMUX")
+        try:
+            builder.session.switch_client()
+        finally:
+            os.environ["TMUX"] = tmux_env
     else:
         builder.session.attach()
 
@@ -274,12 +277,11 @@ def _load_attached(
         pre_attach_hook()
 
     if "TMUX" in os.environ:  # tmuxp ran from inside tmux
-        # unset TMUX, save it, e.g. '/tmp/tmux-1000/default,30668,0'
         tmux_env = os.environ.pop("TMUX")
-
-        builder.session.switch_client()  # switch client to new session
-
-        os.environ["TMUX"] = tmux_env  # set TMUX back again
+        try:
+            builder.session.switch_client()
+        finally:
+            os.environ["TMUX"] = tmux_env
     elif not detached:
         builder.session.attach()
 
@@ -350,6 +352,8 @@ def _dispatch_build(
     pre_attach_hook: t.Callable[[], None] | None = None,
     on_error_hook: t.Callable[[], None] | None = None,
     pre_prompt_hook: t.Callable[[], None] | None = None,
+    session_name: str | None = None,
+    explicit_target: bool = False,
 ) -> Session | None:
     """Dispatch the build to the correct load path and handle errors.
 
@@ -376,6 +380,11 @@ def _dispatch_build(
     pre_prompt_hook : callable, optional
         Called before any interactive prompt (e.g. stop spinner so ANSI
         escape sequences don't garble the terminal during user input).
+    session_name : str, optional
+        Target session name when appending onto an existing named session.
+    explicit_target : bool
+        ``True`` when ``-s`` explicitly named the target session, overriding the
+        current attached session under ``--append``.
 
     Returns
     -------
@@ -389,16 +398,36 @@ def _dispatch_build(
     True
     """
     try:
+        # Inside tmux without -s, --append targets the active session on this
+        # server even when an unrelated background session shares session_name.
+        if (
+            append
+            and not explicit_target
+            and "TMUX" in os.environ
+            and util.get_current_pane(builder.server) is not None
+        ):
+            _load_append_windows_to_current_session(builder)
+            if pre_attach_hook is not None:
+                pre_attach_hook()
+            return _setup_plugins(builder)
+
+        if append and session_name is not None and builder.session_exists(session_name):
+            existing = builder.server.sessions.get(session_name=session_name)
+            assert existing is not None
+            builder.build(existing, append=True)
+            assert builder.session is not None
+            if pre_attach_hook is not None:
+                pre_attach_hook()
+            if not detached:
+                _reattach(builder, cli_colors)
+            return _setup_plugins(builder)
+
         if detached:
             _load_detached(builder, cli_colors, pre_output_hook=pre_attach_hook)
             return _setup_plugins(builder)
 
         if append:
-            if "TMUX" in os.environ:  # tmuxp ran from inside tmux
-                _load_append_windows_to_current_session(builder)
-            else:
-                _load_attached(builder, detached, pre_attach_hook=pre_attach_hook)
-
+            _load_attached(builder, detached, pre_attach_hook=pre_attach_hook)
             return _setup_plugins(builder)
 
         # append and answer_yes have no meaning if specified together
@@ -493,8 +522,9 @@ def load_workspace(
         Assume yes when given prompt to attach in new session.
         Default False.
     append : bool
-       Assume current when given prompt to append windows in same session.
-       Default False.
+        Append windows to the active tmux session, or to ``session_name`` when
+        running outside the target server or with ``new_session_name``.
+        Default False.
     cli_colors : :class:`~tmuxp._internal.colors.Colors`, optional
         Colors instance for CLI output formatting. If None, uses
         :attr:`~tmuxp._internal.colors.ColorMode.AUTO`.
@@ -533,9 +563,10 @@ def load_workspace(
     an exception if tmux isn't found.
 
     If a tmux session under the same name as ``session_name`` in the tmuxp
-    workspace exists, tmuxp offers to attach the session. Currently, tmuxp
-    does not allow appending a workspace / incremental building on top of a
-    current session (pull requests are welcome!).
+    workspace exists and ``append`` is ``False``, tmuxp offers to attach the
+    session. When ``append`` is ``True``, tmuxp appends windows to the active
+    session on the target server (unless ``new_session_name`` overrides the
+    target) or to an existing ``session_name`` session.
 
     :meth:`~tmuxp.workspace.builder.protocol.WorkspaceBuilderProtocol.build`
     will build the session in the background via using tmux's detached state
@@ -588,7 +619,7 @@ def load_workspace(
 
     # Overridden session name
     if new_session_name:
-        expanded_workspace["session_name"] = new_session_name
+        expanded_workspace["session_name"] = loader.expandshell(new_session_name)
 
     # propagate workspace inheritance (e.g. session -> window, window -> pane)
     expanded_workspace = loader.trickle(expanded_workspace)
@@ -654,6 +685,8 @@ def load_workspace(
                 append,
                 answer_yes,
                 cli_colors,
+                session_name=session_name,
+                explicit_target=bool(new_session_name),
             )
         if result is not None:
             summary = ""
@@ -669,7 +702,7 @@ def load_workspace(
             except Exception:
                 logger.debug("session gone before summary", exc_info=True)
             ctx = {
-                "session": cli_colors.highlight(session_name),
+                "session": cli_colors.highlight(result.name or session_name),
                 "workspace_path": cli_colors.info(_private_path),
                 "summary": cli_colors.muted(summary) if summary else "",
             }
@@ -733,6 +766,8 @@ def load_workspace(
                 pre_attach_hook=_emit_success,
                 on_error_hook=spinner.stop,
                 pre_prompt_hook=spinner.stop,
+                session_name=session_name,
+                explicit_target=bool(new_session_name),
             )
         if result is not None:
             _emit_success()
@@ -893,7 +928,9 @@ def command_load(
 
     If multiple WORKSPACE_FILEs are provided, workspaces will be created for all of
     them. The last one provided will be attached. The others will be created in
-    detached mode.
+    detached mode. With ``--append``, multiple WORKSPACE_FILEs append into the
+    active tmux session when inside tmux (unless ``-s`` is given), or coalesce
+    into the first workspace's ``session_name`` (or ``-s``) otherwise.
     """
     util.oh_my_zsh_auto_title()
 
@@ -914,11 +951,41 @@ def command_load(
     original_detached_option = args.detached
     original_new_session_name = args.new_session_name
 
+    append_target_session_name: str | None = None
+    resolved_first_file: str | None = None
+    if args.append and last_idx > 0:
+        if original_new_session_name:
+            append_target_session_name = original_new_session_name
+        elif (
+            "TMUX" not in os.environ
+            or util.get_current_pane(
+                Server(
+                    socket_name=args.socket_name,
+                    socket_path=args.socket_path,
+                ),
+            )
+            is None
+        ):
+            resolved_first_file = find_workspace_file(
+                args.workspace_files[0],
+                workspace_dir=get_workspace_dir(),
+            )
+            first_config = config_reader.ConfigReader._from_file(
+                pathlib.Path(resolved_first_file),
+            )
+            if isinstance(first_config, dict):
+                resolved = first_config.get("session_name")
+                if isinstance(resolved, str) and resolved:
+                    append_target_session_name = resolved
+
     for idx, workspace_file in enumerate(args.workspace_files):
-        workspace_file = find_workspace_file(
-            workspace_file,
-            workspace_dir=get_workspace_dir(),
-        )
+        if idx == 0 and resolved_first_file is not None:
+            workspace_file = resolved_first_file
+        else:
+            workspace_file = find_workspace_file(
+                workspace_file,
+                workspace_dir=get_workspace_dir(),
+            )
 
         detached = original_detached_option
         new_session_name = original_new_session_name
@@ -926,6 +993,9 @@ def command_load(
         if last_idx > 0 and idx < last_idx:
             detached = True
             new_session_name = None
+
+        if append_target_session_name is not None:
+            new_session_name = append_target_session_name
 
         load_workspace(
             workspace_file,

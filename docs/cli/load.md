@@ -138,21 +138,41 @@ All of these options can be preselected to skip the prompt:
 
 ## Loading multiple sessions
 
-Multiple sessions can be loaded at once. The first ones will be created
-without being attached. The last one will be attached if there is no
-`-d` flag on the command line.
+Pass multiple workspace files to build each session in turn. Earlier sessions
+build detached, and tmuxp attaches to the last one unless `-d` is set:
 
 ```console
-$ tmuxp load [filename1] [filename2] ...
+$ tmuxp load dev monitoring
+```
+
+Combine multiple workspace files with `--append` (`-a`) to merge every
+workspace's windows into a single session. Inside an active tmux client on the
+target server (without `-s`), tmuxp appends each workspace's windows to your
+current session. Outside tmux, or when targeting another server with `-L` or
+`-S`, tmuxp coalesces all workspaces into the first workspace file's
+`session_name` and attaches once the final workspace loads (unless `-d` is
+set):
+
+```console
+$ tmuxp load dev monitoring --append
 ```
 
 ## Custom session name
 
-A session name can be provided at the terminal. If multiple sessions
-are created, the last session is named from the terminal.
+Override a workspace file's `session_name` from the command line with `-s`.
+When loading multiple separate sessions without `--append`, `-s` renames the
+last session:
 
 ```console
-$ tmuxp load -s [new_session_name] [filename1] ...
+$ tmuxp load -s staging dev monitoring
+```
+
+Combined with `--append`, `-s` names the single target session that receives
+windows from every workspace file, overriding both the current tmux session and
+the first workspace file's `session_name`:
+
+```console
+$ tmuxp load -s combined dev monitoring --append
 ```
 
 ## Logging

@@ -50,6 +50,27 @@ raised `KeyError(0)` in the IPython parser. CI now checks the CLI, documentation
 extensions, tests and build helpers with ty.
 ([#1120](https://github.com/tmux-python/tmuxp/pull/1120))
 
+### What's new
+
+#### Multi-workspace `tmuxp load --append` (#839)
+
+{ref}`tmuxp load <cli-load>` now coalesces multiple workspace files into a
+single session when `--append` (`-a`) is passed:
+
+```console
+$ tmuxp load dev monitoring --append
+```
+
+Inside an active tmux client on the target server (without `-s`), every
+workspace file's windows append to the current session. Outside tmux, or when
+targeting another server via `-L` or `-S`, every workspace loads into the first
+workspace file's `session_name` and attaches once the final workspace finishes
+building (unless `-d` is set). Passing `-s` names the shared target session
+explicitly in both cases.
+
+{class}`~tmuxp.workspace.builder.protocol.WorkspaceBuilderProtocol` also adds
+`server` to the builder instance contract.
+
 ## tmuxp 1.84.0 (2026-11-28)
 
 tmuxp 1.84.0 updates libtmux to 0.70.0. `tmuxp shell` no longer writes

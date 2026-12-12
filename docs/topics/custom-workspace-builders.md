@@ -113,6 +113,7 @@ covers what `tmuxp load` drives:
 - **{meth}`build(session=None, append=False) <tmuxp.workspace.builder.protocol.WorkspaceBuilderProtocol.build>`**
   — create or populate the session; the `append` path adds windows to an
   existing session.
+- **`server`** — the target {class}`libtmux.Server` instance.
 - **{attr}`session <tmuxp.workspace.builder.protocol.WorkspaceBuilderProtocol.session>`**
   — the populated {class}`libtmux.Session`.
 - **{meth}`session_exists() <tmuxp.workspace.builder.protocol.WorkspaceBuilderProtocol.session_exists>`**

@@ -12,11 +12,18 @@ import pytest
 
 from tmuxp import exc
 from tmuxp.exc import BeforeLoadScriptError, BeforeLoadScriptNotExists
-from tmuxp.util import get_pane, get_session, oh_my_zsh_auto_title, run_before_script
+from tmuxp.util import (
+    get_current_pane,
+    get_pane,
+    get_session,
+    oh_my_zsh_auto_title,
+    run_before_script,
+)
 
 from .constants import FIXTURE_PATH
 
 if t.TYPE_CHECKING:
+    from libtmux.pytest_plugin import ServerFactory
     from libtmux.server import Server
 
 
@@ -143,6 +150,7 @@ def test_get_session_should_default_to_local_attached_session(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """get_session() should launch current terminal's tmux session, if inside one."""
+    monkeypatch.delenv("TMUX", raising=False)
     server.new_session(session_name="myfirstsession")
     second_session = server.new_session(session_name="mysecondsession")
 
@@ -152,6 +160,37 @@ def test_get_session_should_default_to_local_attached_session(
     monkeypatch.setenv("TMUX_PANE", first_pane_on_second_session_id)
 
     assert get_session(server) == second_session
+
+
+def test_get_current_pane_ignores_pane_id_from_different_tmux_server(
+    server: Server,
+    TestServer: ServerFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``get_current_pane`` ignores ``$TMUX_PANE`` from another ``$TMUX`` server."""
+    outer_server = TestServer()
+    outer_session = outer_server.new_session(session_name="outer_session")
+    target_session = server.new_session(session_name="target_session")
+
+    outer_pane = outer_session.active_window.active_pane
+    target_pane = target_session.active_window.active_pane
+    assert outer_pane is not None
+    assert target_pane is not None
+    assert outer_pane.pane_id is not None
+    assert outer_pane.pane_id == target_pane.pane_id
+
+    outer_socket = outer_server.cmd(
+        "display-message",
+        "-p",
+        "-t",
+        outer_pane.pane_id,
+        "#{socket_path}",
+    ).stdout[0]
+    monkeypatch.setenv("TMUX", f"{outer_socket},123,0")
+    monkeypatch.setenv("TMUX_PANE", outer_pane.pane_id)
+
+    assert get_current_pane(outer_server) == outer_pane
+    assert get_current_pane(server) is None
 
 
 def test_get_session_should_return_first_session_if_no_active_session(
