@@ -32,6 +32,9 @@
   --site-gutter: 16px;
   --site-frame-width: 1728px;
   --radius-md: 6px;
+  --control-border: #7f8d9b;
+  --scrim: rgba(15, 20, 25, 0.5);
+  --touch-target: 44px;
   --registry-brand: var(--icon-brand);
 }
 
@@ -52,6 +55,8 @@ body[data-theme="dark"] .documentation-context {
   --theme-accent: #b6ccdf;
   --color-background-border: #3e4a57;
   --color-background-secondary: #1c2229;
+  --control-border: #718294;
+  --scrim: rgba(0, 0, 0, 0.6);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -72,6 +77,8 @@ body[data-theme="dark"] .documentation-context {
     --theme-accent: #b6ccdf;
     --color-background-border: #3e4a57;
     --color-background-secondary: #1c2229;
+    --control-border: #718294;
+    --scrim: rgba(0, 0, 0, 0.6);
   }
 }
 
@@ -194,6 +201,7 @@ body[data-theme="dark"] .documentation-context {
   max-width: 1728px;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   padding: 8px var(--site-gutter);
   min-height: 52px;
@@ -213,6 +221,16 @@ body[data-theme="dark"] .documentation-context {
 
 .site-header__spacer {
   flex: 1;
+}
+
+/* The search and colour controls and the Menu button wrap as one group at the end of their row, so a bar that wraps never leaves
+   the button alone at the start of a row. */
+.site-header__controls {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  flex: none;
+  margin-inline-start: auto;
 }
 
 .site-header__always {
@@ -265,7 +283,7 @@ body[data-theme="dark"] .documentation-context {
   align-items: center;
   gap: 5.6px;
   padding: 4px 8px;
-  border: 1px solid var(--color-background-border);
+  border: 1px solid var(--control-border);
   font-size: 14px;
   line-height: 1;
 }
@@ -277,7 +295,7 @@ body[data-theme="dark"] .documentation-context {
   min-height: 0;
   gap: 5.6px;
   padding: 0 8px;
-  border: 1px solid var(--color-background-border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-md, 6px);
   background: color-mix(in oklab, var(--topnav-background), var(--topnav-text-color) 7%);
   color: var(--topnav-link-color);
@@ -370,7 +388,7 @@ body[data-theme="dark"] .site-header .header-picker__option:is(:hover, :focus-vi
   display: inline-flex;
   align-items: center;
   gap: 5.6px;
-  border: 1px solid var(--color-background-border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-md, 6px);
   padding: 4.8px 8px;
   font-size: 14px;
@@ -403,6 +421,13 @@ body[data-theme="dark"] .site-header .header-picker__option:is(:hover, :focus-vi
   gap: 12px;
 }
 
+.site-header__menu[data-enhanced] > .site-header__panel {
+  position: fixed;
+  right: auto;
+  z-index: 90;
+  margin: 0;
+}
+
 .site-header__panel-row {
   display: flex;
   flex-wrap: wrap;
@@ -412,7 +437,7 @@ body[data-theme="dark"] .site-header .header-picker__option:is(:hover, :focus-vi
   padding-top: 12px;
 }
 
-.site-header__panel-row:first-child {
+.site-header__panel-row:first-of-type {
   border-top: 0;
   padding-top: 0;
 }
@@ -456,7 +481,7 @@ body[data-theme="dark"] .site-header .header-picker__option:is(:hover, :focus-vi
   align-items: center;
   gap: 2px;
   margin: 0;
-  border: 1px solid var(--color-background-border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-md, 6px);
   padding: 2px;
 }
@@ -487,6 +512,7 @@ body[data-theme="auto"] .site-header .scheme-switch__option[data-scheme="system"
 body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="light"],
 body[data-theme="dark"] .site-header .scheme-switch__option[data-scheme="dark"] {
   background: color-mix(in oklab, var(--topnav-background), var(--topnav-text-color) 16%);
+  color: var(--topnav-text-color);
   font-weight: 600;
 }
 
@@ -516,7 +542,7 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
   width: 32px;
   height: 28px;
   padding: 4px;
-  border: 1px solid var(--color-background-border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-md, 6px);
   color: var(--topnav-link-color);
   background: transparent;
@@ -562,7 +588,7 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
   gap: 7.2px;
   min-height: 36px;
   padding: 4px 9.6px;
-  border: 1px solid var(--color-edge);
+  border: 1px solid var(--control-border);
   border-radius: 6.4px;
   background: var(--background-color);
   color: var(--text-color);
@@ -602,6 +628,7 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
   color: var(--text-color);
   box-shadow: 0 9.6px 32px #0002;
   font-size: 13px;
+  --picker-inset: 8px;
 }
 
 :where(.site-header, .documentation-context) .doc-picker[data-enhanced] > .doc-picker-panel {
@@ -612,14 +639,182 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
   overscroll-behavior: contain;
 }
 
+/* Panel modes ------------------------------------------------------------ */
+/* A picker's panel and the Menu open as a popover under their trigger, a bottom sheet on a phone in portrait, and a side sheet on a
+   short landscape screen. The script sets `data-panel-mode` (and `data-panel-side` for a side sheet) on the opening element; a sheet
+   locks the page's scroll through `data-sheet-open` on the root. */
+html[data-sheet-open] {
+  overflow: hidden;
+}
+
+:is(.doc-picker, .site-header__menu)[data-enhanced][data-panel-mode="sheet"] > :is(.doc-picker-panel, .site-header__panel) {
+  width: 100%;
+  max-width: none;
+  max-height: 85dvh;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  border-width: 1px 0 0;
+  border-radius: 16px 16px 0 0;
+  margin: 0;
+  inset: auto 0 0;
+}
+
+:is(.doc-picker, .site-header__menu)[data-enhanced][data-panel-mode="sheet"] > :is(.doc-picker-panel, .site-header__panel)::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: -4px auto 8px;
+  border-radius: 16px;
+  background: var(--color-edge);
+}
+
+:is(.doc-picker, .site-header__menu)[data-enhanced][data-panel-mode="side"] > :is(.doc-picker-panel, .site-header__panel) {
+  --panel-head: 52px;
+  width: min(448px, 70vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  border-width: 0 1px 0 0;
+  border-radius: 0 12px 12px 0;
+  margin: 0;
+  inset: 0 auto 0 0;
+}
+
+:is(.doc-picker, .site-header__menu)[data-enhanced][data-panel-mode="side"][data-panel-side="end"] > :is(.doc-picker-panel, .site-header__panel) {
+  border-width: 0 0 0 1px;
+  border-radius: 12px 0 0 12px;
+  inset: 0 0 0 auto;
+}
+
+:is(.doc-picker, .site-header__menu)[data-enhanced]:is([data-panel-mode="sheet"], [data-panel-mode="side"]) > :is(.doc-picker-panel, .site-header__panel)::backdrop {
+  background: var(--scrim);
+}
+
+/* The search stays in view while the options scroll beneath it. */
+.doc-picker:is([data-panel-mode="sheet"], [data-panel-mode="side"]) .doc-picker-search {
+  position: sticky;
+  top: -12px;
+  z-index: 1;
+  padding-block: 8px;
+  background: var(--background-color);
+}
+
+/* The side sheet pins a title row and a Close button; the other modes keep their anatomy. */
+.doc-panel-close,
+.doc-picker-title[data-panel-head-added] {
+  display: none;
+}
+
+.doc-panel-close {
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--control-border);
+  border-radius: 6.4px;
+  background: transparent;
+  color: var(--text-color);
+  cursor: pointer;
+}
+
+.doc-panel-close:hover {
+  background: var(--color-surface-hover);
+}
+
+.doc-panel-close:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+@media (width < 30rem), (pointer: coarse) {
+  .doc-panel-close {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+}
+
+:is(.doc-picker, .site-header__menu)[data-enhanced][data-panel-mode="side"] > :is(.doc-picker-panel, .site-header__panel) > .doc-picker-title {
+  position: sticky;
+  top: -12px;
+  z-index: 2;
+  box-sizing: border-box;
+  display: flex;
+  min-height: var(--panel-head);
+  margin: -12px -12px 8px;
+  padding: 0 12px 0 calc(12px + var(--picker-inset, 8px));
+  border-bottom: 1px solid var(--color-edge);
+  background: inherit;
+}
+
+:is(.doc-picker, .site-header__menu)[data-enhanced][data-panel-mode="side"] > :is(.doc-picker-panel, .site-header__panel) > .doc-picker-title > .doc-panel-close {
+  display: grid;
+  margin-inline-start: auto;
+}
+
+.doc-picker[data-enhanced][data-panel-mode="side"] .doc-picker-search {
+  top: calc(var(--panel-head) - 12px);
+}
+
+.site-header__menu:is([data-panel-mode="sheet"], [data-panel-mode="side"]) .site-header__panel :is(a.topnav-chip, .header-link, .header-picker > summary, .doc-picker > summary) {
+  box-sizing: border-box;
+  height: auto;
+  min-height: var(--touch-target);
+  align-items: center;
+}
+
+@keyframes doc-picker-rise {
+  0% {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+@keyframes doc-picker-sheet {
+  0% {
+    translate: 0 100%;
+  }
+}
+
+@keyframes doc-picker-side {
+  0% {
+    translate: -100%;
+  }
+}
+
+@keyframes doc-picker-side-end {
+  0% {
+    translate: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.doc-picker, .site-header__menu)[data-enhanced][data-panel-mode="popover"] > :is(.doc-picker-panel, .site-header__panel):popover-open {
+    animation: 120ms ease-out doc-picker-rise;
+  }
+
+  :is(.doc-picker, .site-header__menu)[data-enhanced][data-panel-mode="sheet"] > :is(.doc-picker-panel, .site-header__panel):popover-open {
+    animation: 200ms ease-out doc-picker-sheet;
+  }
+
+  :is(.doc-picker, .site-header__menu)[data-enhanced][data-panel-mode="side"] > :is(.doc-picker-panel, .site-header__panel):popover-open {
+    animation: 200ms ease-out doc-picker-side;
+  }
+
+  :is(.doc-picker, .site-header__menu)[data-enhanced][data-panel-mode="side"][data-panel-side="end"] > :is(.doc-picker-panel, .site-header__panel):popover-open {
+    animation-name: doc-picker-side-end;
+  }
+}
+
 :where(.site-header, .documentation-context) .doc-picker-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 4px 4px 10.4px;
+  margin: 4px 0 10.4px;
   font-size: 12px;
   font-weight: 600;
+  padding-inline: var(--picker-inset);
 }
 
 :where(.site-header, .documentation-context) .doc-picker-title-actions {
@@ -633,7 +828,7 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
   border-radius: 3.2px;
   background: var(--color-surface);
   color: var(--color-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -646,7 +841,7 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
 
 :where(.site-header, .documentation-context) .doc-picker-search > svg {
   position: absolute;
-  left: 12px;
+  left: var(--picker-inset);
   color: var(--color-muted);
   pointer-events: none;
 }
@@ -655,8 +850,8 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding: 9.6px 12px 9.6px 33.6px;
-  border: 1px solid var(--color-edge);
+  padding: 9.6px 12px 9.6px calc(33.6px - 1px);
+  border: 1px solid var(--control-border);
   border-radius: 7.2px;
   background: var(--color-surface);
   color: inherit;
@@ -673,8 +868,8 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
   display: flex;
   align-items: center;
   gap: 9.6px;
-  min-height: 40px;
-  padding: 8px 9.6px;
+  min-height: 36px;
+  padding: 8px var(--picker-inset);
   border-radius: 6.4px;
   color: inherit;
   text-decoration: none;
@@ -689,7 +884,7 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
 :where(.site-header, .documentation-context) .doc-picker-option small {
   display: block;
   margin-top: 2.4px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-muted);
 }
 
@@ -745,25 +940,22 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
 }
 
 :where(.site-header, .documentation-context) .header-picker__heading {
-  margin: 8px 9.6px 2.4px;
+  margin: 8px var(--picker-inset) 2.4px;
   color: var(--color-muted);
   cursor: default;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
   line-height: 1.35;
   text-transform: uppercase;
 }
 
-:where(.site-header, .documentation-context) .header-picker__group > .header-picker__option {
-  margin-inline-start: 8px;
-}
 
 :where(.site-header, .documentation-context) .header-picker__icon {
   display: grid;
   place-items: center;
   flex: none;
-  width: 24px;
+  width: 16px;
   color: var(--color-muted);
 }
 
@@ -792,11 +984,11 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 8px;
-  padding: 8px 9.6px;
+  padding: 8px var(--picker-inset);
   border-radius: 6.4px;
   background: var(--color-surface);
   color: var(--color-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 :where(.site-header, .documentation-context) .page-port-icon {
@@ -811,8 +1003,29 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
   object-fit: contain;
 }
 
-:where(.site-header, .documentation-context) .page-port-icon > img[data-language-icon="py"] {
+/* The Python SVG reserves space below the snakes for a shadow. */
+:where(.site-header, .documentation-context) :is(.page-port-icon > img, .port-artwork)[data-language-icon="py"] {
   transform: translateY(8.333%);
+}
+
+/* The Rust SVG is one dark shape, so the bar lightens it on a dark theme: Furo's explicit dark, or Auto under a dark device. */
+body[data-theme="dark"] :is(.page-port-icon > img, .port-artwork)[data-language-icon="rs"] {
+  filter: invert(1);
+}
+
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme="light"]) :is(.page-port-icon > img, .port-artwork)[data-language-icon="rs"] {
+    filter: invert(1);
+  }
+}
+
+/* Forced colours repaint the page from the system palette, so the mark keeps its own light plate and no filter. */
+@media (forced-colors: active) {
+  :is(.page-port-icon > img, .port-artwork)[data-language-icon="rs"] {
+    filter: none !important;
+    background-color: #fff;
+    forced-color-adjust: none;
+  }
 }
 
 :where(.site-header, .documentation-context) .page-port-short-name {
@@ -850,8 +1063,8 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
 }
 
 :where(.site-header, .documentation-context) .port-family h3 {
-  margin: 12px 6.4px 4px;
-  font-size: 11px;
+  margin: 12px var(--picker-inset) 4px;
+  font-size: 12px;
   font-weight: 400;
   text-transform: uppercase;
   letter-spacing: 0.025em;
@@ -884,13 +1097,9 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
 }
 
 /* Where the pieces move --------------------------------------------------- */
-@media (min-width: 96rem) {
-  .site-header__menu-label {
-    display: none;
-  }
-}
-
-@media (max-width: 95.999rem) {
+/* The scheme labels, the destinations' labels and the Menu word share one threshold, 80rem: below it the labels would squeeze the
+   language picker. The search label goes at 70rem. */
+@media (max-width: 79.999rem) {
   .site-header .scheme-switch__label {
     position: absolute;
     width: 1px;
@@ -904,6 +1113,7 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
     padding: 4px 5.6px;
   }
 
+  .site-header__destinations :is(.header-link__label, .header-picker__label),
   .site-header__menu-label {
     display: none;
   }
@@ -913,18 +1123,14 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
   }
 }
 
-@media (max-width: 79.999rem) {
-  .site-header__destinations :is(.header-link__label, .header-picker__label) {
-    display: none;
-  }
-}
-
 @media (max-width: 69.999rem) {
   .site-header__search-label {
     display: none;
   }
 }
 
+/* The destinations do not fit a phone bar beside the wordmark and controls: the Menu panel holds a second copy below 48rem, and from
+   48rem the bar holds them and the Menu, which would hold only two links the documentation picker offers, goes. */
 @media (max-width: 47.999rem) {
   .site-header__destinations {
     display: none;
@@ -932,7 +1138,8 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
 }
 
 @media (min-width: 48rem) {
-  .site-header__panel-destinations {
+  .site-header__panel-destinations,
+  .site-header__menu--overflow {
     display: none;
   }
 }
@@ -947,7 +1154,15 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
 }
 
 @media (max-width: 40rem) {
-  .site-header[data-js] .scheme-switch {
+  /* The cycle button holds its place from the first paint: it is hidden until the script binds it, and visible-but-invisible until then. */
+  @layer base {
+    html:where(:not(.no-js)) .site-header .scheme-cycle[hidden] {
+      display: inline-flex !important;
+      visibility: hidden;
+    }
+  }
+
+  html:where(:not(.no-js)) .site-header .scheme-switch {
     display: none;
   }
 
@@ -961,10 +1176,6 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
 }
 
 @media (max-width: 35rem) {
-  .site-header__bar:has(.site-header-language) {
-    flex-wrap: wrap;
-  }
-
   .site-header-language {
     order: 5;
     flex-basis: 100%;
@@ -984,12 +1195,6 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
 
   .site-header__bar {
     gap: 8px;
-  }
-}
-
-@media (max-width: 25rem) {
-  .site-header__menu-label {
-    display: none;
   }
 }
 
@@ -1048,7 +1253,6 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
 .surface-picker summary {
   cursor: pointer;
   align-items: center;
-  gap: 9.6px;
   list-style: none;
   display: flex;
 }
@@ -1059,7 +1263,7 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
 
 .surface-picker small {
   color: var(--color-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .font-semibold {
@@ -1068,6 +1272,10 @@ body[data-theme="light"] .site-header .scheme-switch__option[data-scheme="dark"]
 
 .border-edge {
   border-color: var(--color-edge);
+}
+
+.border-control {
+  border-color: var(--control-border);
 }
 
 /* The documentation bar --------------------------------------------------- */
@@ -1113,7 +1321,7 @@ libtmux-version-switcher {
 }
 
 .toolbar-button {
-  border:1px solid var(--color-edge);
+  border:1px solid var(--control-border);
   border-radius:6px;
   flex:none;
   justify-content:center;
@@ -1145,12 +1353,13 @@ libtmux-version-switcher {
   border-radius:4px;
   margin:0;
   padding:0 5.6px;
-  font-size:10px;
+  font-size: 12px;
   font-weight:500;
   line-height:1.4;
   display:inline-block;
 }
 button.status-badge {
+  border:1px solid var(--control-border);
   cursor:pointer;
 }
 button.status-badge:hover {
@@ -1287,9 +1496,10 @@ button.status-badge:focus-visible {
   border-color:var(--color-edge);
 }
 .surface-group>summary {
+  gap:9.6px;
   border-radius:6.4px;
   min-height:64px;
-  padding:11.2px 6.4px;
+  padding: 11.2px var(--picker-inset);
 }
 .surface-destination {
   min-height:64px;
@@ -1326,22 +1536,21 @@ button.status-badge:focus-visible {
   padding-top:4px;
 }
 .surface-alternatives>small {
-  padding-inline:6.4px;
+  padding-inline: var(--picker-inset);
 }
 .surface-alternatives:not(:has(a:not([hidden]))) {
   display:none;
 }
 .surface-picker-footer {
-  border-top:1px solid var(--color-edge);
-  background:var(--color-surface);
-  color:var(--color-muted);
-  border-radius:0 0 10.4px 10.4px;
+  display:flex;
   flex-wrap:wrap;
   gap:8px;
-  margin:2.4px -12px -12px;
-  padding:10.4px 16px;
-  font-size:11px;
-  display:flex;
+  margin:8px 0 0;
+  padding:8px var(--picker-inset);
+  border-radius:6.4px;
+  background:var(--color-surface);
+  color:var(--color-muted);
+  font-size:12px;
 }
 .documentation-context {
   z-index:35;
@@ -1378,7 +1587,7 @@ button.status-badge:focus-visible {
   display:flex;
 }
 .context-settings-toggle,.context-settings-back {
-  border:1px solid var(--color-edge);
+  border:1px solid var(--control-border);
   border-radius:6px;
   flex:none;
   justify-content:center;
@@ -1387,7 +1596,17 @@ button.status-badge:focus-visible {
   display:none;
 }
 .context-settings-toggle {
-  width:36px;
+  min-width:36px;
+  padding-inline:9.6px;
+  gap:5.6px;
+  font-size:13px;
+  line-height:1;
+}
+.context-settings-summary {
+  max-width:128px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
 }
 .context-settings-back {
   gap:5.6px;
@@ -1434,18 +1653,39 @@ button.status-badge:focus-visible {
   width:min(var(--picker-width), calc(100% - 16px));
 }
 .documentation-context .surface-picker>summary {
+  gap:9.6px;
   background:0 0;
   border-color:#0000;
   padding-inline-start:calc(var(--site-gutter) - 12px - 1px);
 }
+/* libtmux.org draws the home crumb (no badge) with a 7.2px gap and a product crumb with 9.6px: its page types load the two rules in
+   a different order. The bar matches both. */
+.documentation-context .surface-picker>summary:where(:not(:has(.surface-current__badge))) {
+  gap:7.2px;
+}
 .documentation-context .surface-picker>summary:hover,.documentation-context .surface-picker[open]>summary {
-  border-color:var(--color-edge);
+  border-color:var(--control-border);
   background:var(--background-color);
 }
-.documentation-context .surface-current strong,.documentation-context .surface-current small {
+.documentation-context .surface-current small {
   text-overflow:ellipsis;
   white-space:nowrap;
   overflow:hidden;
+}
+/* The name gives way before its badge: a long status stays readable beside a shortened name. */
+.documentation-context .surface-current strong {
+  display:flex;
+  align-items:center;
+  min-width:0;
+  white-space:nowrap;
+}
+.documentation-context .surface-current .surface-label {
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.documentation-context .surface-current__badge {
+  flex:none;
 }
 @media (width<=40rem) {
   .documentation-context-surface {
@@ -1491,39 +1731,49 @@ button.status-badge:focus-visible {
   }
 }
 
-@media (width<=24rem) {
-  .documentation-context-inner {
-    min-height:48px;
-  }
-  .documentation-context[data-settings-enhanced] .documentation-context-settings,.documentation-context[data-settings-enhanced] .documentation-context-navigation {
+/* Below 30rem the version and the translation language fold into one trigger: "latest · EN". The page's head script clears `no-js`
+   before the first paint, so the fold is drawn from the first frame and binding the script moves nothing. */
+@media (max-width: 29.999rem) {
+  html:where(:not(.no-js)) .documentation-context .documentation-context-settings {
     display:none;
   }
-  .documentation-context[data-settings-enhanced] .context-settings-toggle {
+  html:where(:not(.no-js)) .documentation-context .context-settings-toggle {
     display:inline-flex;
   }
-  .documentation-context[data-settings-open] .documentation-context-surface,.documentation-context[data-settings-open] .context-settings-toggle {
+  .documentation-context[data-settings-open] .documentation-context-surface,
+  .documentation-context[data-settings-open] .context-settings-toggle {
     display:none;
   }
   .documentation-context[data-settings-open] .documentation-context-selectors {
-    padding-inline:var(--site-gutter) 3.2px;
     flex:1;
+    padding-inline:var(--site-gutter) 3.2px;
   }
   .documentation-context[data-settings-open] .documentation-context-settings {
+    display:flex;
     flex:1;
     min-height:40px;
-    display:flex;
-  }
-  .documentation-context[data-settings-open] .documentation-context-navigation:not(:empty) {
-    padding-right:var(--site-gutter);
-    display:flex;
   }
   .documentation-context[data-settings-open] .context-settings-back {
-    margin-right:auto;
     display:inline-flex;
+    margin-right:auto;
   }
 }
 
-@media (width<=20rem) {
+/* Below 22rem there is no room for the navigation buttons beside the surface: they live in the settings view. */
+@media (max-width: 21.875rem) {
+  .documentation-context-inner {
+    min-height:48px;
+  }
+  html:where(:not(.no-js)) .documentation-context .documentation-context-navigation {
+    display:none;
+  }
+  .documentation-context[data-settings-open] .documentation-context-navigation:not(:empty) {
+    display:flex;
+    padding-right:var(--site-gutter);
+  }
+}
+
+@media (max-width: 20rem) {
   .documentation-context-selectors {
     padding-right:var(--site-gutter);
   }
@@ -1533,6 +1783,71 @@ button.status-badge:focus-visible {
   }
   .context-settings-back span {
     display:none;
+  }
+}
+
+/* Touch ------------------------------------------------------------------- */
+/* Rows, search fields and picker triggers reach the touch target on touch screens and below the phone breakpoint. The bars' language,
+   Packages and documentation triggers keep their drawn height so the bars do not grow; the language trigger takes a hit area instead. */
+@media (width < 30rem), (pointer: coarse) {
+  :where(.site-header, .documentation-context) :is(.doc-picker-option, .doc-picker-search input, .doc-picker-home),
+  :where(.site-header, .documentation-context) .doc-picker:not(.site-header-language *, .header-picker, .surface-picker) > summary {
+    min-height: var(--touch-target);
+  }
+
+  :where(.site-header, .documentation-context) .doc-picker-home {
+    min-width: var(--touch-target);
+  }
+}
+
+/* A button, chip or summary keeps its drawn size and takes a touch-target-tall hit area. */
+@media (pointer: coarse) {
+  .site-header :is(.topnav-chip, .scheme-cycle, .site-header__mark),
+  .site-header-language .doc-picker > summary,
+  .site-header .scheme-switch__option,
+  .documentation-context :is(.context-settings-toggle, .context-settings-back, .toolbar-button),
+  :where(.site-header, .documentation-context) button.status-badge {
+    position: relative;
+  }
+
+  .site-header :is(.topnav-chip, .scheme-cycle, .site-header__mark)::before,
+  .site-header-language .doc-picker > summary::before {
+    content: "";
+    position: absolute;
+    inset: calc((100% - var(--touch-target)) / 2) -4px;
+  }
+
+  .site-header .scheme-switch__option::before {
+    content: "";
+    position: absolute;
+    inset: calc((100% - var(--touch-target)) / 2) 0;
+  }
+
+  .documentation-context :is(.context-settings-toggle, .context-settings-back, .toolbar-button)::after,
+  :where(.site-header, .documentation-context) button.status-badge::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--touch-target)) / 2));
+  }
+}
+
+/* A current row keeps the system's highlight when forced colours repaint the page. */
+@media (forced-colors: active) {
+  :where(.site-header, .documentation-context) .doc-picker-option[aria-current] {
+    forced-color-adjust: none;
+    color: highlighttext !important;
+    background: highlight !important;
+  }
+
+  :where(.site-header, .documentation-context) .doc-picker-option[aria-current] * {
+    color: highlighttext !important;
+  }
+}
+
+@media print {
+  .site-header,
+  .documentation-context {
+    display: none;
   }
 }
 
