@@ -47,11 +47,11 @@ classic = "tmuxp.workspace.builder.classic:ClassicWorkspaceBuilder"
 dev = [
   # Docs
   "aafigure",  # https://launchpad.net/aafigure
-  "gp-sphinx==0.1.0a39",  # https://gp-sphinx.git-pull.com/
-  "sphinx-autodoc-argparse==0.1.0a39",  # https://gp-sphinx.git-pull.com/
-  "sphinx-autodoc-api-style==0.1.0a39",
-  "sphinx-gp-highlighting==0.1.0a39",  # https://gp-sphinx.git-pull.com/
-  "sphinx-gp-mermaid==0.1.0a39",  # https://gp-sphinx.git-pull.com/
+  "gp-sphinx==0.1.0a40",  # https://gp-sphinx.git-pull.com/
+  "sphinx-autodoc-argparse==0.1.0a40",  # https://gp-sphinx.git-pull.com/
+  "sphinx-autodoc-api-style==0.1.0a40",
+  "sphinx-gp-highlighting==0.1.0a40",  # https://gp-sphinx.git-pull.com/
+  "sphinx-gp-mermaid==0.1.0a40",  # https://gp-sphinx.git-pull.com/
   "gp-libs>=0.0.19",  # https://gp-libs.git-pull.com/
   "sphinx-autobuild",  # https://sphinx-extensions.readthedocs.io/en/latest/sphinx-autobuild.html
   # Testing
@@ -78,11 +78,11 @@ dev = [
 
 docs = [
   "aafigure",  # https://launchpad.net/aafigure
-  "gp-sphinx==0.1.0a39",  # https://gp-sphinx.git-pull.com/
-  "sphinx-autodoc-argparse==0.1.0a39",  # https://gp-sphinx.git-pull.com/
-  "sphinx-autodoc-api-style==0.1.0a39",
-  "sphinx-gp-highlighting==0.1.0a39",  # https://gp-sphinx.git-pull.com/
-  "sphinx-gp-mermaid==0.1.0a39",  # https://gp-sphinx.git-pull.com/
+  "gp-sphinx==0.1.0a40",  # https://gp-sphinx.git-pull.com/
+  "sphinx-autodoc-argparse==0.1.0a40",  # https://gp-sphinx.git-pull.com/
+  "sphinx-autodoc-api-style==0.1.0a40",
+  "sphinx-gp-highlighting==0.1.0a40",  # https://gp-sphinx.git-pull.com/
+  "sphinx-gp-mermaid==0.1.0a40",  # https://gp-sphinx.git-pull.com/
   "gp-libs>=0.0.19",  # https://gp-libs.git-pull.com/
   "sphinx-autobuild",  # https://sphinx-extensions.readthedocs.io/en/latest/sphinx-autobuild.html
 ]
