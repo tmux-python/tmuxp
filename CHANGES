@@ -66,6 +66,13 @@ On the {doc}`Architecture page </internals/architecture>`, open
 **Full view** to trace the path from `tmuxp load` to libtmux. Pinch to
 zoom in or choose **Fit** to see all the command paths.
 
+#### Consistent labels in the plugin hook diagram (#1133)
+
+The {ref}`plugin hook diagram <tmuxp-plugin-hook-order>` now uses the same
+borders and spacing for hooks and arrow labels. Follow “more windows” back
+to `on_window_create` or “all windows built” to `before_script`. The
+**Full view** icon stays beside its label after documentation updates.
+
 ## tmuxp 1.84.0 (2026-11-28)
 
 tmuxp 1.84.0 updates libtmux to 0.70.0. `tmuxp shell` no longer writes
