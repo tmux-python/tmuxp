@@ -510,7 +510,7 @@ def test_cli_load_multipane_workspace_window_vt_snapshots(
     render_gate.write_text("render", encoding="utf-8")
 
     def _all_panes_ready() -> bool:
-        txt = dashboard.capture_vt().snapshot.text
+        txt = dashboard.capture_vt().frame.text
         return (
             "0:api" in txt
             and "1:db" in txt
@@ -523,27 +523,25 @@ def test_cli_load_multipane_workspace_window_vt_snapshots(
     retry_until(_all_panes_ready, seconds=5.0)
 
     win_res = dashboard.capture_vt()
-    assert win_res.zoomed is False
+    assert win_res.layout.zoomed is False
     assert win_res.layout_stable is True
     assert len(win_res.panes) == 3
-    assert vt_screen(win_res.snapshot) == vt_snapshot(name="workspace_dashboard_split")
+    assert vt_screen(win_res.frame) == vt_snapshot(name="workspace_dashboard_split")
 
     async def _verify_live_observer() -> None:
         async with built.observe_vt(history_lines=0) as obs:
             live_snap = await obs.snapshot_window(dashboard)
             assert serialize_vt_snapshot(live_snap) == serialize_vt_snapshot(
-                win_res.snapshot
+                win_res.frame
             )
 
     asyncio.run(_verify_live_observer())
 
     dashboard.cmd("resize-pane", "-Z")
     zoom_res = dashboard.capture_vt()
-    assert zoom_res.zoomed is True
-    assert vt_screen(zoom_res.snapshot) == vt_snapshot(
-        name="workspace_dashboard_zoomed"
-    )
-    assert vt_screen(zoom_res.snapshot, diff=win_res.snapshot) == vt_snapshot(
+    assert zoom_res.layout.zoomed is True
+    assert vt_screen(zoom_res.frame) == vt_snapshot(name="workspace_dashboard_zoomed")
+    assert vt_screen(zoom_res.frame, diff=win_res.frame) == vt_snapshot(
         name="workspace_dashboard_zoom_delta"
     )
     dashboard.cmd("resize-pane", "-Z")
