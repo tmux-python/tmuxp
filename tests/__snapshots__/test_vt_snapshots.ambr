@@ -200,16 +200,15 @@
     │^ ^^^^^^^ ^^^^^^^^^^ ^^^^ ^^^^^^^^^^ ^^^ ^^^ ^^^^^^             │
     │                                                                │
     │                                                                │
-    ...
     └────────────────────────────────────────────────────────────────┘
     styles:
   -   r2[0..1]: fg=cyan
   -   r2[21..25]: bold fg=magenta
   -   r2[26..31]: fg=green
+  -   r2[31..36]: fg=blue
   +   r0[0..1]: fg=green
   +   r0[20..24]: bold fg=magenta
   +   r0[26..44]: fg=cyan
-  -   r2[31..36]: fg=blue
   +   r0[46..62]: fg=blue
 # ---
 # name: test_cli_spinner_panel_and_success_vt_snapshots[spinner_mid_build]

@@ -21,7 +21,7 @@ from tmuxp.cli._progress import SYNC_END, Spinner
 
 if t.TYPE_CHECKING:
     from libtmux.server import Server
-    from libvt.pytest_plugin import PtyFactory, TerminalFactory
+    from libvt.contrib.pytest import PtyFactory, TerminalFactory
     from syrupy.assertion import SnapshotAssertion
 
 _HAS_VT_SYRUPY = (
@@ -249,6 +249,7 @@ def test_cli_load_success_with_hook_output_pty(
                 lambda snap: "migrations ready" in snap.text and "2/2 wi" in snap.text,
                 timeout=8.0,
             )
+            assert mid_snap.cursor is not None
             assert mid_snap.cursor.visible is False
             assert vt_screen(mid_snap, scrubbers=_SPINNER_SCRUB) == vt_snapshot(
                 name=f"load_mid_{width_label}"
@@ -262,6 +263,7 @@ def test_cli_load_success_with_hook_output_pty(
             assert "checking dependencies" not in done_snap.text
             assert "Loaded" in done_snap.text
             assert "Session created in detached state." in done_snap.text
+            assert done_snap.cursor is not None
             assert done_snap.cursor.visible is True
             assert pty.terminal.synchronized is False
             assert vt_screen(done_snap, scrubbers=_SPINNER_SCRUB) == vt_snapshot(
@@ -374,11 +376,12 @@ def test_cli_load_failure_recovery_prompt_pty(
             )
             assert server.has_session(session_name) is True
             assert "probing database" not in prompt_snap.text
+            assert prompt_snap.cursor is not None
             assert prompt_snap.cursor.visible is True
 
             # Hold past two 0.1s spinner intervals to verify no background repaint.
             await asyncio.sleep(0.2)
-            assert pty.terminal.committed.lines == prompt_snap.lines
+            assert pty.terminal.frame.lines == prompt_snap.lines
             assert vt_screen(prompt_snap, scrubbers=_SPINNER_SCRUB) == vt_snapshot(
                 name=f"load_error_prompt_{width_label}"
             )
@@ -390,6 +393,7 @@ def test_cli_load_failure_recovery_prompt_pty(
             assert "Session killed." in final_snap.text
             assert "Loaded" not in final_snap.text
             assert "detached state" not in final_snap.text
+            assert final_snap.cursor is not None
             assert final_snap.cursor.visible is True
             assert pty.terminal.synchronized is False
             assert vt_screen(final_snap, scrubbers=_SPINNER_SCRUB) == vt_snapshot(
