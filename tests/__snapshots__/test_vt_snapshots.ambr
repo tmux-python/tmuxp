@@ -1,4 +1,44 @@
 # serializer version: 1
+# name: test_cli_load_failure_recovery_prompt_pty[48-narrow-detach][load_error_detached_narrow]
+  size=48x10 cursor=(3,0,vis=True) alt=False modes=[]
+  ┌────────────────────────────────────────────────┐
+  │[Error] Database port 5432 unreachable          │
+  │Error loading workspace. (k)ill, (a)ttach, (d)et│W
+  │ach? - (k, a, d) [k]: d                         │
+  │                                                │
+  │                                                │
+  │                                                │
+  │                                                │
+  │                                                │
+  │                                                │
+  │                                                │
+  └────────────────────────────────────────────────┘
+  styles:
+    r0[0..7]: fg=red
+    r1[0..24]: fg=red
+    r2[7..16]: fg=blue
+    r2[17..20]: fg=cyan
+# ---
+# name: test_cli_load_failure_recovery_prompt_pty[48-narrow-detach][load_error_prompt_narrow]
+  size=48x10 cursor=(2,22,vis=True) alt=False modes=[]
+  ┌────────────────────────────────────────────────┐
+  │[Error] Database port 5432 unreachable          │
+  │Error loading workspace. (k)ill, (a)ttach, (d)et│W
+  │ach? - (k, a, d) [k]:                           │
+  │                                                │
+  │                                                │
+  │                                                │
+  │                                                │
+  │                                                │
+  │                                                │
+  │                                                │
+  └────────────────────────────────────────────────┘
+  styles:
+    r0[0..7]: fg=red
+    r1[0..24]: fg=red
+    r2[7..16]: fg=blue
+    r2[17..20]: fg=cyan
+# ---
 # name: test_cli_load_failure_recovery_prompt_pty[48-narrow][load_error_killed_narrow]
   size=48x10 cursor=(4,0,vis=True) alt=False modes=[]
   ┌────────────────────────────────────────────────┐
