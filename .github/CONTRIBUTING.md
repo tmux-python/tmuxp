@@ -214,6 +214,65 @@ functions in a new one.
   (`record.tmux_exit_code == 0`, not `"exit code 0" in caplog.text`).
   `caplog.record_tuples` cannot access `extra` fields.
 
+### Workspace FIRE suite
+
+Choose a fresh base directory for the run. Pytest clears an existing base
+directory before it runs the tests.
+
+```console
+$ uv run pytest -rxX tests/fire tests/cli/test_fire.py --basetemp fire-workspace-evidence
+```
+
+The suite collects 207 named cases on one tmux executable. It measures 203
+tmuxp behaviors and runs four controls for the evidence collector. The cases
+drive the public `tmuxp` CLI and check native tmux state, child receipts, and
+saved workspace files. Live cases use an owned native tmux endpoint. They
+use first-party fixtures, the project's Python dependencies, Python's
+standard library, and `/bin/sh` builtins. `libvt` is unnecessary for these
+observations.
+
+| Family | Cases | Evidence |
+| --- | ---: | --- |
+| `test_load.py` | 20 | Config discovery, session targeting, detached and append modes |
+| `test_topology.py` | 29 | Window and pane IDs, layout geometry, focus, and scoped options |
+| `test_context.py` | 24 | Directory, environment, and shell inheritance in live panes |
+| `test_commands.py` | 16 | Shell command ordering, Enter handling, bootstrap, and synchronized panes |
+| `test_session_flow.py` | 11 | Loading from a live pane, append targeting, ambient state, and ordered job receipts |
+| `test_discovery.py` | 22 | Machine inventory and search, structured results, and dispatch to load or freeze |
+| `test_migration.py` | 29 | JSON/YAML conversion, workspace import, and execution of the resulting files |
+| `test_extensions.py` | 13 | Trusted workspace builders, plugin compatibility, and lifecycle hooks |
+| `test_freeze.py` | 24 | Saved configuration, shell cwd after restoration, and a restore after source removal |
+| `test_recovery.py` | 13 | Rejected inputs, rollback, retry, and peer session survival |
+| `test_append_1051.py` | 1 | Borrowed pane and process IDs after a failed append |
+| `tests/cli/test_fire.py` | 5 | Two concurrent jobs and four live controls for exit evidence |
+
+The concurrent case gates both jobs until they receive their literal input.
+The runner compares pane captures and closes each byte tap before releasing
+the jobs. Both captures show `done`, and the taps preserve each job's progress
+bytes. Shell receipts prove exit statuses 0 and 7 while the pane shells stay
+alive. Four controls exercise the same collection path with a false zero, an
+absent receipt, an empty receipt, and a malformed receipt.
+
+Three strict XFAILs retain observed defects in the reports. A failed append
+can destroy a borrowed session. An empty JSON search exits successfully
+with empty stdout. Freeze emits unquoted `cd` commands for distinct pane
+directories containing spaces, leaving the new shells in their launch
+directories. A fix triggers XPASS until the corresponding annotation is
+removed. [Append issue #1051](https://github.com/tmux-python/tmuxp/issues/1051)
+
+Open a case's `fire.json` under `fire-workspace-evidence` to see the selected
+client version, observed daemon identity, inputs, and expected and actual
+results. Command records include the working directory and environment
+overrides owned by the fixture. Workspace files, child receipts, and
+pre-exit byte records sit alongside the report where the case produces them.
+
+Set `LIBTMUX_TEST_TMUX` to select the executable used by the CLI. The default
+is `tmux` from `PATH`. The fixture checks the live daemon's version and
+socket. On Linux it derives the native executable from the socket peer and
+retains a process descriptor when supported. An invalid explicit selection
+records an indeterminate setup before workspace load.
+[FIRE reference case](https://github.com/tmux-python/libtmux/issues/956#issuecomment-7428832740)
+
 ### Rerun on file change
 
 ```console

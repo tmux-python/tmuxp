@@ -5,6 +5,8 @@
 Import and convert workspace configurations from other tmux session managers like
 [teamocil] and [tmuxinator].
 
+The output format prompt defaults to block-style YAML and also offers JSON.
+
 (import-teamocil)=
 
 ## From teamocil
