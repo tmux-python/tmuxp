@@ -16,6 +16,7 @@ import pytest
 from libtmux._internal.query_list import ObjectDoesNotExist
 from libtmux.exc import LibTmuxException
 from libtmux.pane import Pane
+from libtmux.server import Server
 from libtmux.session import Session
 from libtmux.test.retry import retry_until
 from libtmux.test.temporary import temp_session
@@ -31,7 +32,6 @@ from tmuxp.workspace.builder import WorkspaceBuilder, classic as builder_classic
 from tmuxp.workspace.builder.classic import _wait_for_pane_ready
 
 if t.TYPE_CHECKING:
-    from libtmux.server import Server
 
     class AssertCallbackProtocol(t.Protocol):
         """Assertion callback type protocol."""
@@ -134,7 +134,7 @@ def test_focus_pane_index(session: Session) -> None:
     assert p is not None
     assert p.pane_current_path == pane_path
 
-    proc = session.cmd("show-option", "-gv", "base-index")
+    proc = Session.cmd(session, "show-option", "-gv", "base-index")
     base_index = int(proc.stdout[0])
 
     window3 = session.windows.get(window_index=str(base_index + 2))
@@ -209,8 +209,8 @@ def test_suppress_history(session: Session) -> None:
             # Get the contents of the pane
             p.cmd("capture-pane", "-b", buffer_name)
 
-            captured_pane = session.server.cmd("show-buffer", "-b", buffer_name)
-            session.server.cmd("delete-buffer", "-b", buffer_name)
+            captured_pane = Server.cmd(session.server, "show-buffer", "-b", buffer_name)
+            Server.cmd(session.server, "delete-buffer", "-b", buffer_name)
 
             # Parse the sent and last-in-history commands
             sent_cmd = captured_pane.stdout[0].strip()
@@ -613,7 +613,7 @@ def test_start_directory_sets_session_path(server: Server) -> None:
     session = builder.session
     expected = f"{session.id}|/usr"
 
-    cmd = server.cmd("list-sessions", "-F", "#{session_id}|#{session_path}")
+    cmd = Server.cmd(server, "list-sessions", "-F", "#{session_id}|#{session_path}")
     assert expected in cmd.stdout
 
 
@@ -678,7 +678,7 @@ def test_window_index(
     session: Session,
 ) -> None:
     """Test window_index respected by workspace builder."""
-    proc = session.cmd("show-option", "-gv", "base-index")
+    proc = Session.cmd(session, "show-option", "-gv", "base-index")
     base_index = int(proc.stdout[0])
     name_index_map = {"zero": 0 + base_index, "one": 1 + base_index, "five": 5}
 
@@ -823,7 +823,7 @@ def test_plugin_system_before_workspace_builder(
 
     builder.build(session=session)
 
-    proc = session.cmd("display-message", "-p", "'#S'")
+    proc = Session.cmd(session, "display-message", "-p", "'#S'")
     assert proc.stdout[0] == "'plugin_test_bwb'"
 
 
@@ -846,7 +846,7 @@ def test_plugin_system_on_window_create(
 
     builder.build(session=session)
 
-    proc = session.cmd("display-message", "-p", "'#W'")
+    proc = Session.cmd(session, "display-message", "-p", "'#W'")
     assert proc.stdout[0] == "'plugin_test_owc'"
 
 
@@ -869,7 +869,7 @@ def test_plugin_system_after_window_finished(
 
     builder.build(session=session)
 
-    proc = session.cmd("display-message", "-p", "'#W'")
+    proc = Session.cmd(session, "display-message", "-p", "'#W'")
     assert proc.stdout[0] == "'plugin_test_awf'"
 
 
@@ -893,7 +893,7 @@ def test_plugin_system_on_window_create_multiple_windows(
 
     builder.build(session=session)
 
-    proc = session.cmd("list-windows", "-F", "'#W'")
+    proc = Session.cmd(session, "list-windows", "-F", "'#W'")
     assert "'plugin_test_owc_mw'" in proc.stdout
     assert "'plugin_test_owc_mw_2'" in proc.stdout
 
@@ -919,7 +919,7 @@ def test_plugin_system_after_window_finished_multiple_windows(
 
     builder.build(session=session)
 
-    proc = session.cmd("list-windows", "-F", "'#W'")
+    proc = Session.cmd(session, "list-windows", "-F", "'#W'")
     assert "'plugin_test_awf_mw'" in proc.stdout
     assert "'plugin_test_awf_mw_2'" in proc.stdout
 
@@ -946,13 +946,13 @@ def test_plugin_system_multiple_plugins(
     builder.build(session=session)
 
     # Drop through to the before_script plugin hook
-    proc = session.cmd("display-message", "-p", "'#S'")
+    proc = Session.cmd(session, "display-message", "-p", "'#S'")
     assert proc.stdout[0] == "'plugin_test_bwb'"
 
     # Drop through to the after_window_finished. This won't succeed
     # unless on_window_create succeeds because of how the test plugin
     # override methods are currently written
-    proc = session.cmd("display-message", "-p", "'#W'")
+    proc = Session.cmd(session, "display-message", "-p", "'#W'")
     assert proc.stdout[0] == "'mp_test_awf'"
 
 
