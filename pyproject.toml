@@ -65,7 +65,7 @@ dev = [
   "coverage",
   "pytest-cov",
   # Lint
-  "ruff>=0.17.1",
+  "ruff>=0.17.8",
   "ty==1.5.0",
   "types-docutils",
   "types-Pygments",
@@ -99,7 +99,7 @@ coverage =[
   "pytest-cov",
 ]
 lint = [
-  "ruff>=0.17.1",
+  "ruff>=0.17.8",
   "ty==1.5.0",
   "types-docutils",
   "types-Pygments",
