@@ -93,6 +93,146 @@
   style 1,65:68 fg=ansi:cyan bg=default
   cursor 1,70 block visible
 # ---
+# name: test_cli_load_multipane_workspace_window_vt_snapshots[workspace_dashboard_split]
+  libvt-frame 2 8x35
+  ┌───────────────────────────────────┐
+  │── 0:api ────────┬── 1:db ─────────│
+  │200 OK /health   │pg:primary       │
+  │日本 rps=42      │conns=12         │
+  │uptime=99.9%     │                 │
+  │                 ├── 2:worker ─────│
+  │                 │queue:idle       │
+  │                 │jobs=0           │
+  │                 │                 │
+  └───────────────────────────────────┘
+  row 0 used=35 written=35
+  style 0,0:35 fg=ansi:blue bg=default
+  row 1 used=28 written=28
+  unwritten 1,14:17
+  style 1,0:6 fg=ansi:green bg=default bold
+  style 1,17:18 fg=ansi:blue bg=default
+  style 1,18:28 fg=ansi:yellow bg=default
+  cell 2,0 width=2 role=wide
+  cell 2,1 width=0 role=continuation
+  cell 2,2 width=2 role=wide
+  cell 2,3 width=0 role=continuation
+  row 2 used=26 written=26
+  unwritten 2,11:17
+  style 2,0:4 fg=ansi:cyan bg=default
+  style 2,17:18 fg=ansi:blue bg=default
+  row 3 used=18 written=18
+  unwritten 3,12:17
+  style 3,17:18 fg=ansi:blue bg=default
+  row 4 used=35 written=35
+  unwritten 4,0:17
+  style 4,17:35 fg=ansi:green bg=default
+  row 5 used=28 written=28
+  unwritten 5,0:17
+  style 5,17:18 fg=ansi:green bg=default
+  style 5,18:28 fg=ansi:magenta bg=default bold
+  row 6 used=24 written=24
+  unwritten 6,0:17
+  style 6,17:18 fg=ansi:green bg=default
+  row 7 used=18 written=18
+  unwritten 7,0:17
+  style 7,17:18 fg=ansi:green bg=default
+  cursor 6,24 block visible
+# ---
+# name: test_cli_load_multipane_workspace_window_vt_snapshots[workspace_dashboard_zoom_delta]
+  cursor: 6,24 block visible -> 2,6 block visible
+  row 0 cols 3..26: '0:api ────────┬── 1:db ' -> '2:worker ──────────────'
+  row 1 cols 0..28: '200 OK /health   │pg:primary' -> 'queue:idle                  '
+  row 2 cols 0..26: '日本 rps=42      │conns=12' -> 'jobs=0                    '
+  row 3 cols 0..18: 'uptime=99.9%     │' -> '                  '
+  row 4 cols 17..35: '├── 2:worker ─────' -> '                  '
+  row 5 cols 17..28: '│queue:idle' -> '           '
+  row 6 cols 17..24: '│jobs=0' -> '       '
+  row 7 cols 17..18: '│' -> ' '
+  styles: r0[0..35]: fg=blue, r1[0..6]: bold fg=green, r1[17..18]: fg=blue (+9 more) -> r0[0..35]: fg=green, r1[0..10]: bold fg=magenta
+    libvt-frame 2 8x35
+    ┌───────────────────────────────────┐
+  - │── 0:api ────────┬── 1:db ─────────│
+  + │── 2:worker ───────────────────────│
+    │   ^ ^^^^^^^     ^  ^^^^^^         │
+  - │200 OK /health   │pg:primary       │
+  + │queue:idle                         │
+    │^^^^^^^^^ ^^^^   ^^^^^^^^^^^       │
+  - │日本 rps=42      │conns=12         │
+  + │jobs=0                             │
+    │^^^^^^^^^^^      ^^^^^^^^^         │
+  - │uptime=99.9%     │                 │
+  + │                                   │
+    │^^^^^^^^^^^^     ^                 │
+  - │                 ├── 2:worker ─────│
+  + │                                   │
+    │                 ^^^ ^^^^^^^^ ^^^^^│
+  - │                 │queue:idle       │
+  + │                                   │
+    │                 ^^^^^^^^^^^       │
+  - │                 │jobs=0           │
+  + │                                   │
+    │                 ^^^^^^^           │
+  - │                 │                 │
+  + │                                   │
+    │                 ^                 │
+    └───────────────────────────────────┘
+    row 0 used=35 written=35
+  - style 0,0:35 fg=ansi:blue bg=default
+  - row 1 used=28 written=28
+  - unwritten 1,14:17
+  - style 1,0:6 fg=ansi:green bg=default bold
+  - style 1,17:18 fg=ansi:blue bg=default
+  - style 1,18:28 fg=ansi:yellow bg=default
+  - cell 2,0 width=2 role=wide
+  - cell 2,1 width=0 role=continuation
+  - cell 2,2 width=2 role=wide
+  - cell 2,3 width=0 role=continuation
+  - row 2 used=26 written=26
+  - unwritten 2,11:17
+  - style 2,0:4 fg=ansi:cyan bg=default
+  - style 2,17:18 fg=ansi:blue bg=default
+  - row 3 used=18 written=18
+  - unwritten 3,12:17
+  - style 3,17:18 fg=ansi:blue bg=default
+  - row 4 used=35 written=35
+  - unwritten 4,0:17
+  - style 4,17:35 fg=ansi:green bg=default
+  - row 5 used=28 written=28
+  - unwritten 5,0:17
+  - style 5,17:18 fg=ansi:green bg=default
+  - style 5,18:28 fg=ansi:magenta bg=default bold
+  - row 6 used=24 written=24
+  - unwritten 6,0:17
+  - style 6,17:18 fg=ansi:green bg=default
+  - row 7 used=18 written=18
+  - unwritten 7,0:17
+  - style 7,17:18 fg=ansi:green bg=default
+  - cursor 6,24 block visible
+  + style 0,0:35 fg=ansi:green bg=default
+  + row 1 used=10 written=10
+  + style 1,0:10 fg=ansi:magenta bg=default bold
+  + row 2 used=6 written=6
+  + cursor 2,6 block visible
+# ---
+# name: test_cli_load_multipane_workspace_window_vt_snapshots[workspace_dashboard_zoomed]
+  libvt-frame 2 8x35
+  ┌───────────────────────────────────┐
+  │── 2:worker ───────────────────────│
+  │queue:idle                         │
+  │jobs=0                             │
+  │                                   │
+  │                                   │
+  │                                   │
+  │                                   │
+  │                                   │
+  └───────────────────────────────────┘
+  row 0 used=35 written=35
+  style 0,0:35 fg=ansi:green bg=default
+  row 1 used=10 written=10
+  style 1,0:10 fg=ansi:magenta bg=default bold
+  row 2 used=6 written=6
+  cursor 2,6 block visible
+# ---
 # name: test_cli_load_success_with_hook_output_pty[48-narrow][load_done_narrow]
   libvt-frame 2 10x48
   ┌────────────────────────────────────────────────┐
