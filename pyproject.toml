@@ -156,7 +156,7 @@ sphinx-ux-badges = false
 ruff = false
 
 [tool.uv.sources]
-libtmux = { git = "https://github.com/tmux-python/libtmux.git", rev = "e5eaeab903cd0fd1bafa94c13e192f3e77a823c8" }
+libtmux = { git = "https://github.com/tmux-python/libtmux.git", rev = "2a543c73cee8373f91524573bbae6fc69ecdc0b6" }
 
 [tool.coverage.run]
 branch = true
