@@ -253,7 +253,7 @@ jobs:
               "reason": status.reason,
               "library": status.library,
               "native_loaded": "libvt._vtengine" in sys.modules,
-              "native_calls": counters.get("native_calls", 0),
+              "native_calls": counters.native_calls,
           }}))
           """
 
@@ -274,7 +274,7 @@ jobs:
           debug(f"_vtengine library={probe_results['native']['library']}")
 
           BENCH_CODE = """
-          import json, time, libvt
+          import dataclasses, json, time, libvt
           from libvt.contrib import accelerator
 
           ROUNDS = 5
@@ -329,7 +329,7 @@ jobs:
                   "full_redraw": measure(full_payload),
                   "styled_redraw": measure(styled_payload),
               },
-              "counters": accelerator.counters(),
+              "counters": dataclasses.asdict(accelerator.counters()),
           }
           print("RESULT_JSON:" + json.dumps(out))
           """
@@ -350,7 +350,7 @@ jobs:
               }
 
           SUITE_CODE = f"""
-          import json, os, time, pytest, libvt
+          import dataclasses, json, os, time, pytest, libvt
           from libvt.contrib import accelerator
 
           expect_active = os.environ["LIBVT_IMPLEMENTATION"] == "native"
@@ -373,10 +373,10 @@ jobs:
               "py_cpu_s": round(py_cpu_s, 3),
               "active_before": status_before.active,
               "active_after": status_after.active,
-              "native_calls": counters.get("native_calls", 0),
-              "bytes_applied": counters.get("bytes_applied", 0),
-              "publications": counters.get("publications", 0),
-              "counters": counters,
+              "native_calls": counters.native_calls,
+              "bytes_applied": counters.bytes_applied,
+              "publications": counters.publications,
+              "counters": dataclasses.asdict(counters),
           }}))
           """
 
