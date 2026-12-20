@@ -386,7 +386,7 @@ def test_cli_load_failure_recovery_prompt_pty(
                 name=f"load_error_prompt_{width_label}"
             )
 
-            pty.send(b"k\r")
+            await pty.send(b"k\r")
             final_snap = await pty.wait_for(lambda _: pty.eof, timeout=8.0)
             rc = await pty.process.wait()
             assert rc == 0

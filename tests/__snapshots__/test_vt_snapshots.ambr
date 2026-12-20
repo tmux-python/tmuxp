@@ -1,9 +1,9 @@
 # serializer version: 1
 # name: test_cli_load_failure_recovery_prompt_pty[48-narrow][load_error_killed_narrow]
-  size=48x10 cursor=(4,0,vis=True) alt=False modes=[]
+  libvt-frame 2 10x48
   ┌────────────────────────────────────────────────┐
   │[Error] Database port 5432 unreachable          │
-  │Error loading workspace. (k)ill, (a)ttach, (d)et│W
+  │Error loading workspace. (k)ill, (a)ttach, (d)et│↪
   │ach? - (k, a, d) [k]: k                         │
   │Session killed.                                 │
   │                                                │
@@ -13,18 +13,22 @@
   │                                                │
   │                                                │
   └────────────────────────────────────────────────┘
-  styles:
-    r0[0..7]: fg=red
-    r1[0..24]: fg=red
-    r2[7..16]: fg=blue
-    r2[17..20]: fg=cyan
-    r3[0..15]: fg=blue
+  row 0 used=38 written=38
+  style 0,0:7 fg=ansi:red bg=default
+  row 1 used=48 written=48
+  style 1,0:24 fg=ansi:red bg=default
+  row 2 used=23 written=23
+  style 2,7:16 fg=ansi:blue bg=default
+  style 2,17:20 fg=ansi:cyan bg=default
+  row 3 used=15 written=15
+  style 3,0:15 fg=ansi:blue bg=default
+  cursor 4,0 block visible
 # ---
 # name: test_cli_load_failure_recovery_prompt_pty[48-narrow][load_error_prompt_narrow]
-  size=48x10 cursor=(2,22,vis=True) alt=False modes=[]
+  libvt-frame 2 10x48
   ┌────────────────────────────────────────────────┐
   │[Error] Database port 5432 unreachable          │
-  │Error loading workspace. (k)ill, (a)ttach, (d)et│W
+  │Error loading workspace. (k)ill, (a)ttach, (d)et│↪
   │ach? - (k, a, d) [k]:                           │
   │                                                │
   │                                                │
@@ -34,14 +38,17 @@
   │                                                │
   │                                                │
   └────────────────────────────────────────────────┘
-  styles:
-    r0[0..7]: fg=red
-    r1[0..24]: fg=red
-    r2[7..16]: fg=blue
-    r2[17..20]: fg=cyan
+  row 0 used=38 written=38
+  style 0,0:7 fg=ansi:red bg=default
+  row 1 used=48 written=48
+  style 1,0:24 fg=ansi:red bg=default
+  row 2 used=22 written=22
+  style 2,7:16 fg=ansi:blue bg=default
+  style 2,17:20 fg=ansi:cyan bg=default
+  cursor 2,22 block visible
 # ---
 # name: test_cli_load_failure_recovery_prompt_pty[76-normal][load_error_killed_normal]
-  size=76x10 cursor=(3,0,vis=True) alt=False modes=[]
+  libvt-frame 2 10x76
   ┌────────────────────────────────────────────────────────────────────────────┐
   │[Error] Database port 5432 unreachable                                      │
   │Error loading workspace. (k)ill, (a)ttach, (d)etach? - (k, a, d) [k]: k     │
@@ -54,15 +61,18 @@
   │                                                                            │
   │                                                                            │
   └────────────────────────────────────────────────────────────────────────────┘
-  styles:
-    r0[0..7]: fg=red
-    r1[0..24]: fg=red
-    r1[55..64]: fg=blue
-    r1[65..68]: fg=cyan
-    r2[0..15]: fg=blue
+  row 0 used=38 written=38
+  style 0,0:7 fg=ansi:red bg=default
+  row 1 used=71 written=71
+  style 1,0:24 fg=ansi:red bg=default
+  style 1,55:64 fg=ansi:blue bg=default
+  style 1,65:68 fg=ansi:cyan bg=default
+  row 2 used=15 written=15
+  style 2,0:15 fg=ansi:blue bg=default
+  cursor 3,0 block visible
 # ---
 # name: test_cli_load_failure_recovery_prompt_pty[76-normal][load_error_prompt_normal]
-  size=76x10 cursor=(1,70,vis=True) alt=False modes=[]
+  libvt-frame 2 10x76
   ┌────────────────────────────────────────────────────────────────────────────┐
   │[Error] Database port 5432 unreachable                                      │
   │Error loading workspace. (k)ill, (a)ttach, (d)etach? - (k, a, d) [k]:       │
@@ -75,16 +85,18 @@
   │                                                                            │
   │                                                                            │
   └────────────────────────────────────────────────────────────────────────────┘
-  styles:
-    r0[0..7]: fg=red
-    r1[0..24]: fg=red
-    r1[55..64]: fg=blue
-    r1[65..68]: fg=cyan
+  row 0 used=38 written=38
+  style 0,0:7 fg=ansi:red bg=default
+  row 1 used=70 written=70
+  style 1,0:24 fg=ansi:red bg=default
+  style 1,55:64 fg=ansi:blue bg=default
+  style 1,65:68 fg=ansi:cyan bg=default
+  cursor 1,70 block visible
 # ---
 # name: test_cli_load_success_with_hook_output_pty[48-narrow][load_done_narrow]
-  size=48x10 cursor=(3,0,vis=True) alt=False modes=[]
+  libvt-frame 2 10x48
   ┌────────────────────────────────────────────────┐
-  │✓ Loaded workspace: ok-48 (~/.tmuxp/app.yaml) [2│W
+  │✓ Loaded workspace: ok-48 (~/.tmuxp/app.yaml) [2│↪
   │ win, 3 panes]                                  │
   │Session created in detached state.              │
   │                                                │
@@ -95,16 +107,19 @@
   │                                                │
   │                                                │
   └────────────────────────────────────────────────┘
-  styles:
-    r0[0..1]: fg=green
-    r0[20..25]: bold fg=magenta
-    r0[27..44]: fg=cyan
-    r0[46..48]: fg=blue
-    r1[0..14]: fg=blue
-    r2[0..34]: fg=cyan
+  row 0 used=48 written=48
+  style 0,0:1 fg=ansi:green bg=default
+  style 0,20:25 fg=ansi:magenta bg=default bold
+  style 0,27:44 fg=ansi:cyan bg=default
+  style 0,46:48 fg=ansi:blue bg=default
+  row 1 used=14 written=14
+  style 1,0:14 fg=ansi:blue bg=default
+  row 2 used=34 written=34
+  style 2,0:34 fg=ansi:cyan bg=default
+  cursor 3,0 block visible
 # ---
 # name: test_cli_load_success_with_hook_output_pty[48-narrow][load_mid_narrow]
-  size=48x10 cursor=(2,47,vis=False) alt=False modes=[]
+  libvt-frame 2 10x48
   ┌────────────────────────────────────────────────┐
   │hook: checking dependencies                     │
   │hook: migrations ready                          │
@@ -117,14 +132,17 @@
   │                                                │
   │                                                │
   └────────────────────────────────────────────────┘
-  styles:
-    r2[0..1]: fg=cyan
-    r2[21..26]: bold fg=magenta
-    r2[27..32]: fg=green
-    r2[32..37]: fg=blue
+  row 0 used=27 written=27
+  row 1 used=22 written=22
+  row 2 used=47 written=47
+  style 2,0:1 fg=ansi:cyan bg=default
+  style 2,21:26 fg=ansi:magenta bg=default bold
+  style 2,27:32 fg=ansi:green bg=default
+  style 2,32:37 fg=ansi:blue bg=default
+  cursor 2,47 block hidden
 # ---
 # name: test_cli_load_success_with_hook_output_pty[76-normal][load_done_normal]
-  size=76x10 cursor=(2,0,vis=True) alt=False modes=[]
+  libvt-frame 2 10x76
   ┌────────────────────────────────────────────────────────────────────────────┐
   │✓ Loaded workspace: ok-76 (~/.tmuxp/app.yaml) [2 win, 3 panes]              │
   │Session created in detached state.                                          │
@@ -137,15 +155,17 @@
   │                                                                            │
   │                                                                            │
   └────────────────────────────────────────────────────────────────────────────┘
-  styles:
-    r0[0..1]: fg=green
-    r0[20..25]: bold fg=magenta
-    r0[27..44]: fg=cyan
-    r0[46..62]: fg=blue
-    r1[0..34]: fg=cyan
+  row 0 used=62 written=62
+  style 0,0:1 fg=ansi:green bg=default
+  style 0,20:25 fg=ansi:magenta bg=default bold
+  style 0,27:44 fg=ansi:cyan bg=default
+  style 0,46:62 fg=ansi:blue bg=default
+  row 1 used=34 written=34
+  style 1,0:34 fg=ansi:cyan bg=default
+  cursor 2,0 block visible
 # ---
 # name: test_cli_load_success_with_hook_output_pty[76-normal][load_mid_normal]
-  size=76x10 cursor=(2,52,vis=False) alt=False modes=[]
+  libvt-frame 2 10x76
   ┌────────────────────────────────────────────────────────────────────────────┐
   │hook: checking dependencies                                                 │
   │hook: migrations ready                                                      │
@@ -158,14 +178,17 @@
   │                                                                            │
   │                                                                            │
   └────────────────────────────────────────────────────────────────────────────┘
-  styles:
-    r2[0..1]: fg=cyan
-    r2[21..26]: bold fg=magenta
-    r2[27..32]: fg=green
-    r2[32..37]: fg=blue
+  row 0 used=27 written=27
+  row 1 used=22 written=22
+  row 2 used=52 written=52
+  style 2,0:1 fg=ansi:cyan bg=default
+  style 2,21:26 fg=ansi:magenta bg=default bold
+  style 2,27:32 fg=ansi:green bg=default
+  style 2,32:37 fg=ansi:blue bg=default
+  cursor 2,52 block hidden
 # ---
 # name: test_cli_spinner_panel_and_success_vt_snapshots[spinner_after_success]
-  size=64x6 cursor=(1,0,vis=True) alt=False modes=[LNM]
+  libvt-frame 2 6x64
   ┌────────────────────────────────────────────────────────────────┐
   │✓ Loaded workspace: demo (~/.tmuxp/demo.yaml) [2 win, 3 panes]  │
   │                                                                │
@@ -174,20 +197,20 @@
   │                                                                │
   │                                                                │
   └────────────────────────────────────────────────────────────────┘
-  styles:
-    r0[0..1]: fg=green
-    r0[20..24]: bold fg=magenta
-    r0[26..44]: fg=cyan
-    r0[46..62]: fg=blue
+  row 0 used=62 written=62
+  style 0,0:1 fg=ansi:green bg=default
+  style 0,20:24 fg=ansi:magenta bg=default bold
+  style 0,26:44 fg=ansi:cyan bg=default
+  style 0,46:62 fg=ansi:blue bg=default
+  cursor 1,0 block visible
 # ---
 # name: test_cli_spinner_panel_and_success_vt_snapshots[spinner_cleanup_delta]
-  header: size=64x6 cursor=(2,51,vis=False) alt=False modes=[LNM] -> size=64x6 cursor=(1,0,vis=True) alt=False modes=[LNM]
+  cursor: 2,51 block hidden -> 1,0 block visible
   row 0 cols 0..62: 'hook: checking dependencies                                   ' -> '✓ Loaded workspace: demo (~/.tmuxp/demo.yaml) [2 win, 3 panes]'
   row 1 cols 0..27: 'hook: migrations up to date' -> '                           '
   row 2 cols 0..51: '⠋ Loading workspace: demo █████░░░░░ 2/2 win worker' -> '                                                   '
   styles: r2[0..1]: fg=cyan, r2[21..25]: bold fg=magenta, r2[26..31]: fg=green (+1 more) -> r0[0..1]: fg=green, r0[20..24]: bold fg=magenta, r0[26..44]: fg=cyan (+1 more)
-  - size=64x6 cursor=(2,51,vis=False) alt=False modes=[LNM]
-  + size=64x6 cursor=(1,0,vis=True) alt=False modes=[LNM]
+    libvt-frame 2 6x64
     ┌────────────────────────────────────────────────────────────────┐
   - │hook: checking dependencies                                     │
   + │✓ Loaded workspace: demo (~/.tmuxp/demo.yaml) [2 win, 3 panes]  │
@@ -200,19 +223,25 @@
     │^ ^^^^^^^ ^^^^^^^^^^ ^^^^ ^^^^^^^^^^ ^^^ ^^^ ^^^^^^             │
     │                                                                │
     │                                                                │
+    │                                                                │
     └────────────────────────────────────────────────────────────────┘
-    styles:
-  -   r2[0..1]: fg=cyan
-  -   r2[21..25]: bold fg=magenta
-  -   r2[26..31]: fg=green
-  -   r2[31..36]: fg=blue
-  +   r0[0..1]: fg=green
-  +   r0[20..24]: bold fg=magenta
-  +   r0[26..44]: fg=cyan
-  +   r0[46..62]: fg=blue
+  - row 0 used=27 written=27
+  - row 1 used=27 written=27
+  - row 2 used=51 written=51
+  - style 2,0:1 fg=ansi:cyan bg=default
+  - style 2,21:25 fg=ansi:magenta bg=default bold
+  - style 2,26:31 fg=ansi:green bg=default
+  - style 2,31:36 fg=ansi:blue bg=default
+  - cursor 2,51 block hidden
+  + row 0 used=62 written=62
+  + style 0,0:1 fg=ansi:green bg=default
+  + style 0,20:24 fg=ansi:magenta bg=default bold
+  + style 0,26:44 fg=ansi:cyan bg=default
+  + style 0,46:62 fg=ansi:blue bg=default
+  + cursor 1,0 block visible
 # ---
 # name: test_cli_spinner_panel_and_success_vt_snapshots[spinner_mid_build]
-  size=64x6 cursor=(2,51,vis=False) alt=False modes=[LNM]
+  libvt-frame 2 6x64
   ┌────────────────────────────────────────────────────────────────┐
   │hook: checking dependencies                                     │
   │hook: migrations up to date                                     │
@@ -221,9 +250,12 @@
   │                                                                │
   │                                                                │
   └────────────────────────────────────────────────────────────────┘
-  styles:
-    r2[0..1]: fg=cyan
-    r2[21..25]: bold fg=magenta
-    r2[26..31]: fg=green
-    r2[31..36]: fg=blue
+  row 0 used=27 written=27
+  row 1 used=27 written=27
+  row 2 used=51 written=51
+  style 2,0:1 fg=ansi:cyan bg=default
+  style 2,21:25 fg=ansi:magenta bg=default bold
+  style 2,26:31 fg=ansi:green bg=default
+  style 2,31:36 fg=ansi:blue bg=default
+  cursor 2,51 block hidden
 # ---
