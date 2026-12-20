@@ -176,7 +176,7 @@ jobs:
               print(f"::debug::{msg}")
 
 
-          EXPECTED_VERSION = "0.0.1a9"
+          EXPECTED_VERSION = "0.0.1a15"
           MATRIX_NAME = os.environ.get("MATRIX_NAME", "local")
           RUN_SUITE = os.environ.get("RUN_SUITE", "false").lower() == "true"
           REQUIRE_SUITE_NATIVE_CALLS = (
