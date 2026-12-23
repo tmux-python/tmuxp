@@ -11,6 +11,7 @@ import libtmux
 import libtmux.common
 import libtmux.exc
 import pytest
+from libtmux.session import Session
 
 from tests.fixtures import utils as test_utils
 from tmuxp import cli
@@ -210,6 +211,6 @@ def test_reattach_plugins(
         _reattach(builder)
 
     assert builder.session is not None
-    proc = builder.session.cmd("display-message", "-p", "'#S'")
+    proc = Session.cmd(builder.session, "display-message", "-p", "'#S'")
 
     assert proc.stdout[0] == "'plugin_test_r'"
