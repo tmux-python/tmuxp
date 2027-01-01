@@ -851,6 +851,15 @@ class ClassicWorkspaceBuilder:
             sleep_before = pane_config.get("sleep_before", None)
             sleep_after = pane_config.get("sleep_after", None)
             for cmd in pane_config["shell_command"]:
+                if isinstance(cmd, str):
+                    cmd = {"cmd": cmd}
+                elif not isinstance(cmd, dict):
+                    msg = (
+                        "shell_command entries must be str or dict, "
+                        f"got {type(cmd).__name__}"
+                    )
+                    raise TypeError(msg)
+
                 enter = cmd.get("enter", enter)
                 sleep_before = cmd.get("sleep_before", sleep_before)
                 sleep_after = cmd.get("sleep_after", sleep_after)
