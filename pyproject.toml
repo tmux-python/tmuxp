@@ -155,6 +155,9 @@ sphinx-ux-badges = false
 # Adopt ruff releases immediately, bypassing the global cooldown.
 ruff = false
 
+[tool.uv.sources]
+libtmux = { git = "https://github.com/tmux-python/libtmux.git", rev = "947a7254e3db398607f3dbb3e1971363d5bf751f" }
+
 [tool.coverage.run]
 branch = true
 source = [
