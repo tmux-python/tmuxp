@@ -805,7 +805,7 @@ wheels = [
 [[package]]
 name = "libtmux"
 version = "0.70.0"
-source = { git = "https://github.com/tmux-python/libtmux.git?rev=2a543c73cee8373f91524573bbae6fc69ecdc0b6#2a543c73cee8373f91524573bbae6fc69ecdc0b6" }
+source = { git = "https://github.com/tmux-python/libtmux.git?rev=947a7254e3db398607f3dbb3e1971363d5bf751f#947a7254e3db398607f3dbb3e1971363d5bf751f" }
 
 [[package]]
 name = "libvt"
@@ -1867,7 +1867,7 @@ testing = [
 
 [package.metadata]
 requires-dist = [
-    { name = "libtmux", git = "https://github.com/tmux-python/libtmux.git?rev=2a543c73cee8373f91524573bbae6fc69ecdc0b6" },
+    { name = "libtmux", git = "https://github.com/tmux-python/libtmux.git?rev=947a7254e3db398607f3dbb3e1971363d5bf751f" },
     { name = "pyyaml", specifier = ">=6.0" },
 ]
 
