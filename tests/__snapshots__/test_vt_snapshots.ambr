@@ -1,4 +1,50 @@
 # serializer version: 1
+# name: test_cli_load_failure_recovery_prompt_pty[48-narrow-detach][load_error_detached_narrow]
+  libvt-frame 2 10x48
+  ┌────────────────────────────────────────────────┐
+  │[Error] Database port 5432 unreachable          │
+  │Error loading workspace. (k)ill, (a)ttach, (d)et│↪
+  │ach? - (k, a, d) [k]: d                         │
+  │                                                │
+  │                                                │
+  │                                                │
+  │                                                │
+  │                                                │
+  │                                                │
+  │                                                │
+  └────────────────────────────────────────────────┘
+  row 0 used=38 written=38
+  style 0,0:7 fg=ansi:red bg=default
+  row 1 used=48 written=48
+  style 1,0:24 fg=ansi:red bg=default
+  row 2 used=23 written=23
+  style 2,7:16 fg=ansi:blue bg=default
+  style 2,17:20 fg=ansi:cyan bg=default
+  cursor 3,0 block visible
+# ---
+# name: test_cli_load_failure_recovery_prompt_pty[48-narrow-detach][load_error_prompt_narrow]
+  libvt-frame 2 10x48
+  ┌────────────────────────────────────────────────┐
+  │[Error] Database port 5432 unreachable          │
+  │Error loading workspace. (k)ill, (a)ttach, (d)et│↪
+  │ach? - (k, a, d) [k]:                           │
+  │                                                │
+  │                                                │
+  │                                                │
+  │                                                │
+  │                                                │
+  │                                                │
+  │                                                │
+  └────────────────────────────────────────────────┘
+  row 0 used=38 written=38
+  style 0,0:7 fg=ansi:red bg=default
+  row 1 used=48 written=48
+  style 1,0:24 fg=ansi:red bg=default
+  row 2 used=22 written=22
+  style 2,7:16 fg=ansi:blue bg=default
+  style 2,17:20 fg=ansi:cyan bg=default
+  cursor 2,22 block visible
+# ---
 # name: test_cli_load_failure_recovery_prompt_pty[48-narrow][load_error_killed_narrow]
   libvt-frame 2 10x48
   ┌────────────────────────────────────────────────┐
